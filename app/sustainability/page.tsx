@@ -1,263 +1,524 @@
 "use client";
 
-import Link from "next/link";
-import { useState } from "react";
+import { useState, useMemo } from "react";
+import { ToolNav } from "@/components/ToolNav";
+import { Backdrop } from "@/components/Backdrop";
+import { getTool } from "@/lib/tools";
+
+const tool = getTool("sustainability");
 
 const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun"];
 const co2Data = [4820, 5100, 4650, 4390, 4180, 3940];
 const safData = [180, 210, 290, 340, 410, 490];
-const maxCo2 = Math.max(...co2Data);
+const fuelData = [12400, 12800, 11900, 11200, 10700, 10100];
 
 const safSuppliers = [
-  { name: "Neste MY SAF", volume: 490, cert: "ISCC+", blend: "10%", status: "active" },
-  { name: "SkyNRG DS", volume: 320, cert: "RSB", blend: "8%", status: "active" },
-  { name: "TotalEnergies SAF", volume: 180, cert: "ISCC EU", blend: "5%", status: "pending" },
+  { name: "Neste MY SAF", origin: "Rotterdam, NL", volume: 490, cert: "ISCC+", blend: "10.0%", status: "active", price: 1840 },
+  { name: "SkyNRG DS", origin: "Amsterdam, NL", volume: 320, cert: "RSB", blend: "8.0%", status: "active", price: 1920 },
+  { name: "TotalEnergies SAF", origin: "Le Havre, FR", volume: 180, cert: "ISCC EU", blend: "5.0%", status: "pending", price: 1780 },
+  { name: "World Energy", origin: "Paramount, US", volume: 140, cert: "ISCC+", blend: "4.5%", status: "active", price: 2010 },
 ];
 
 const reports = [
-  { name: "CSRD Annual Report 2025", type: "CSRD", status: "ready", date: "May 2026" },
-  { name: "EU Taxonomy Disclosure", type: "EU-TAX", status: "ready", date: "May 2026" },
-  { name: "Scope 3 Emissions Q1", type: "ESG", status: "generating", date: "May 2026" },
-  { name: "SAF Compliance Certificate", type: "SAF", status: "ready", date: "Apr 2026" },
+  { name: "CSRD Annual Report 2025", type: "CSRD", framework: "ESRS E1", status: "ready", date: "2026-05-12", size: "8.4 MB" },
+  { name: "EU Taxonomy Disclosure", type: "EU-TAX", framework: "Article 8", status: "ready", date: "2026-05-08", size: "3.1 MB" },
+  { name: "Scope 3 Emissions Q1 2026", type: "ESG", framework: "GHG Protocol", status: "generating", date: "2026-05-22", size: "—" },
+  { name: "SAF Compliance Certificate", type: "SAF", framework: "ReFuelEU", status: "ready", date: "2026-04-30", size: "1.2 MB" },
+  { name: "EU ETS Aviation Verification", type: "ETS", framework: "EU ETS", status: "ready", date: "2026-03-15", size: "2.8 MB" },
 ];
 
-export default function SustainabilityPage() {
-  const [activeTab, setActiveTab] = useState<"dashboard" | "saf" | "reports">("dashboard");
+const integrations = [
+  { name: "Skyfuel API", type: "Fuel suppliers", status: "connected", lastSync: "2 min ago" },
+  { name: "Aviation Data Lake", type: "Operations", status: "connected", lastSync: "live" },
+  { name: "SAP S/4HANA", type: "ERP", status: "connected", lastSync: "5 min ago" },
+  { name: "Airport SCADA", type: "Ground ops", status: "syncing", lastSync: "—" },
+  { name: "Excel imports", type: "Manual", status: "available", lastSync: "—" },
+];
 
-  const totalCO2 = co2Data[co2Data.length - 1];
+type Tab = "dashboard" | "saf" | "reports" | "integrations";
+type Period = "ytd" | "month" | "quarter" | "year";
+
+export default function SustainabilityPage() {
+  const [tab, setTab] = useState<Tab>("dashboard");
+  const [period, setPeriod] = useState<Period>("ytd");
+
+  const totalCO2 = co2Data.reduce((a, b) => a + b, 0);
+  const lastCO2 = co2Data[co2Data.length - 1];
   const prevCO2 = co2Data[co2Data.length - 2];
-  const co2Change = (((totalCO2 - prevCO2) / prevCO2) * 100).toFixed(1);
-  const totalSAF = safData[safData.length - 1];
+  const co2Change = (((lastCO2 - prevCO2) / prevCO2) * 100).toFixed(1);
+  const totalSAF = safData.reduce((a, b) => a + b, 0);
+  const totalFuel = fuelData.reduce((a, b) => a + b, 0);
+  const safPct = ((totalSAF / totalFuel) * 100).toFixed(1);
 
   return (
-    <main className="min-h-screen" style={{ backgroundColor: "var(--bg-primary)" }}>
-      {/* Nav */}
-      <nav className="border-b sticky top-0 z-10 backdrop-blur-md"
-        style={{ borderColor: "var(--border)", backgroundColor: "rgba(6,11,20,0.9)" }}>
-        <div className="max-w-7xl mx-auto px-6 h-14 flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <Link href="/" className="font-mono text-xs hover:opacity-70 transition-opacity"
-              style={{ color: "var(--text-muted)" }}>
-              ← AEROSTACK
-            </Link>
-            <div className="w-px h-4" style={{ backgroundColor: "var(--border)" }} />
-            <span className="font-mono text-xs" style={{ color: "#10b981" }}>
-              SUSTAINABILITY OS
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="w-1.5 h-1.5 rounded-full animate-pulse-dot" style={{ backgroundColor: "#10b981" }} />
-            <span className="font-mono text-xs" style={{ color: "var(--text-muted)" }}>BETA</span>
-          </div>
-        </div>
-      </nav>
+    <main className="min-h-screen relative">
+      <Backdrop />
+      <ToolNav tool={tool} />
 
-      <div className="max-w-7xl mx-auto px-6 py-8">
+      <div className="max-w-7xl mx-auto px-6 py-10">
         {/* Header */}
-        <div className="mb-8">
-          <h1 className="text-3xl font-extrabold mb-2" style={{ color: "var(--text-primary)" }}>
-            Sustainability Cockpit
-          </h1>
-          <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
-            Realtime emissions tracking, SAF management and automated CSRD & EU-taxonomy reporting.
-          </p>
+        <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <span className="label">Workspace · regional-airline-eu</span>
+            <h1 className="font-display text-4xl font-bold mt-2 mb-2"
+              style={{ color: "var(--text-primary)" }}>
+              Sustainability Cockpit
+            </h1>
+            <p className="text-base max-w-2xl"
+              style={{ color: "var(--text-secondary)" }}>
+              Realtime emissions tracking, SAF management and automated CSRD,
+              ESG and EU-taxonomy reporting for aviation organizations.
+            </p>
+          </div>
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-1 p-1 rounded-lg border"
+              style={{ borderColor: "var(--border)", backgroundColor: "var(--bg-secondary)" }}>
+              {(["month", "quarter", "ytd", "year"] as const).map((p) => (
+                <button key={p} onClick={() => setPeriod(p)}
+                  className="px-2.5 py-1 rounded font-mono text-[10px] tracking-widest uppercase transition-colors"
+                  style={{
+                    color: period === p ? "var(--text-primary)" : "var(--text-muted)",
+                    backgroundColor: period === p ? "var(--bg-elevated)" : "transparent",
+                  }}>
+                  {p === "ytd" ? "YTD" : p}
+                </button>
+              ))}
+            </div>
+            <button className="btn"
+              style={{
+                color: "white",
+                background: "linear-gradient(135deg, #10b981, #059669)",
+                border: "1px solid rgba(16,185,129,0.3)",
+              }}>
+              Generate report
+            </button>
+          </div>
         </div>
 
         {/* KPI row */}
-        <div className="grid grid-cols-4 gap-4 mb-8">
-          {[
-            { label: "CO₂ This Month (t)", value: totalCO2.toLocaleString(), change: co2Change, unit: "vs last month", positive: false },
-            { label: "SAF Volume (t)", value: totalSAF.toString(), change: "+19.5%", unit: "vs last month", positive: true },
-            { label: "SAF Blend Avg", value: "8.2%", change: "+1.1%", unit: "vs last month", positive: true },
-            { label: "Reduction vs 2019", value: "−18.3%", change: "on track", unit: "2030 target −45%", positive: true },
-          ].map((kpi) => (
-            <div key={kpi.label} className="rounded-xl border p-4"
-              style={{ backgroundColor: "var(--bg-card)", borderColor: "var(--border)" }}>
-              <div className="text-xs mb-2" style={{ color: "var(--text-muted)" }}>{kpi.label}</div>
-              <div className="text-2xl font-bold mb-1" style={{ color: "var(--text-primary)", fontFamily: "IBM Plex Mono" }}>
-                {kpi.value}
-              </div>
-              <div className="flex items-center gap-1">
-                <span className="text-xs font-medium" style={{ color: kpi.positive ? "#10b981" : "#f59e0b" }}>
-                  {kpi.change}
-                </span>
-                <span className="text-xs" style={{ color: "var(--text-muted)" }}>{kpi.unit}</span>
-              </div>
-            </div>
-          ))}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-10">
+          <KpiCard label="CO₂ this month (t)" value={lastCO2.toLocaleString()}
+            change={`${co2Change}%`} hint="vs prev month" positive={false} />
+          <KpiCard label="SAF volume YTD (t)" value={totalSAF.toLocaleString()}
+            change="+19.5%" hint="vs prev month" positive />
+          <KpiCard label="SAF blend average" value={`${safPct}%`}
+            change="+1.1pp" hint="ReFuelEU 2030: 6%" positive />
+          <KpiCard label="Reduction vs 2019" value="−18.3%"
+            change="on track" hint="Target 2030: −45%" positive />
         </div>
 
         {/* Tabs */}
-        <div className="flex gap-1 mb-6 border-b" style={{ borderColor: "var(--border)" }}>
-          {(["dashboard", "saf", "reports"] as const).map((tab) => (
-            <button
-              key={tab}
-              onClick={() => setActiveTab(tab)}
-              className="px-4 py-2.5 text-xs font-medium font-mono tracking-widest uppercase transition-colors"
+        <div className="flex gap-1 mb-6 border-b items-end overflow-x-auto"
+          style={{ borderColor: "var(--border)" }}>
+          {(["dashboard", "saf", "reports", "integrations"] as const).map((t) => (
+            <button key={t} onClick={() => setTab(t)}
+              className="px-5 py-3 font-mono text-[11px] tracking-[0.18em] uppercase transition-colors whitespace-nowrap"
               style={{
-                color: activeTab === tab ? "#10b981" : "var(--text-muted)",
-                borderBottom: activeTab === tab ? "1px solid #10b981" : "1px solid transparent",
+                color: tab === t ? tool.accent : "var(--text-muted)",
+                borderBottom: `2px solid ${tab === t ? tool.accent : "transparent"}`,
                 marginBottom: "-1px",
-              }}
-            >
-              {tab === "dashboard" ? "Emissions" : tab === "saf" ? "SAF Tracking" : "Reports"}
+              }}>
+              {t === "dashboard" ? "Emissions" : t === "saf" ? "SAF Tracking" : t === "reports" ? "Reports" : "Integrations"}
             </button>
           ))}
         </div>
 
-        {/* Emissions tab */}
-        {activeTab === "dashboard" && (
-          <div className="grid grid-cols-3 gap-5">
-            {/* CO2 chart */}
-            <div className="col-span-2 rounded-xl border p-5"
-              style={{ backgroundColor: "var(--bg-card)", borderColor: "var(--border)" }}>
-              <div className="flex items-center justify-between mb-6">
-                <span className="font-mono text-xs" style={{ color: "var(--text-muted)" }}>
-                  CO₂ EMISSIONS (TONNES) — 2026
-                </span>
-                <span className="status-badge px-2 py-0.5 rounded"
-                  style={{ color: "#10b981", backgroundColor: "rgba(16,185,129,0.1)" }}>
-                  TRENDING DOWN
-                </span>
-              </div>
-              {/* Bar chart */}
-              <div className="flex items-end gap-3 h-36">
-                {co2Data.map((val, i) => (
-                  <div key={i} className="flex-1 flex flex-col items-center gap-1.5">
-                    <span className="font-mono text-xs" style={{ color: "var(--text-muted)" }}>
-                      {(val / 1000).toFixed(1)}k
-                    </span>
-                    <div className="w-full rounded-t-md transition-all" style={{
-                      height: `${(val / maxCo2) * 100}px`,
-                      backgroundColor: i === co2Data.length - 1 ? "#10b981" : "rgba(16,185,129,0.25)",
-                    }} />
-                    <span className="font-mono text-xs" style={{ color: "var(--text-muted)" }}>
-                      {months[i]}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Scope breakdown */}
-            <div className="rounded-xl border p-5"
-              style={{ backgroundColor: "var(--bg-card)", borderColor: "var(--border)" }}>
-              <div className="font-mono text-xs mb-5" style={{ color: "var(--text-muted)" }}>
-                SCOPE BREAKDOWN — MAY
-              </div>
-              <div className="space-y-4">
-                {[
-                  { scope: "Scope 1", label: "Direct operations", value: 1840, pct: 47, color: "#10b981" },
-                  { scope: "Scope 2", label: "Purchased energy", value: 620, pct: 16, color: "#06b6d4" },
-                  { scope: "Scope 3", label: "Value chain", value: 1480, pct: 37, color: "#f59e0b" },
-                ].map((s) => (
-                  <div key={s.scope}>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <div>
-                        <span className="text-xs font-medium" style={{ color: "var(--text-primary)" }}>{s.scope}</span>
-                        <span className="text-xs ml-2" style={{ color: "var(--text-muted)" }}>{s.label}</span>
-                      </div>
-                      <span className="font-mono text-xs" style={{ color: s.color }}>{s.value}t</span>
-                    </div>
-                    <div className="h-1.5 rounded-full" style={{ backgroundColor: "var(--bg-secondary)" }}>
-                      <div className="h-full rounded-full" style={{ width: `${s.pct}%`, backgroundColor: s.color }} />
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="mt-6 pt-4 border-t" style={{ borderColor: "var(--border)" }}>
-                <div className="text-xs mb-1" style={{ color: "var(--text-muted)" }}>2030 REDUCTION TARGET</div>
-                <div className="h-2 rounded-full mb-1" style={{ backgroundColor: "var(--bg-secondary)" }}>
-                  <div className="h-full rounded-full" style={{ width: "41%", backgroundColor: "#10b981" }} />
-                </div>
-                <div className="flex justify-between">
-                  <span className="font-mono text-xs" style={{ color: "#10b981" }}>18.3% achieved</span>
-                  <span className="font-mono text-xs" style={{ color: "var(--text-muted)" }}>45% target</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* SAF tab */}
-        {activeTab === "saf" && (
-          <div className="rounded-xl border overflow-hidden"
-            style={{ backgroundColor: "var(--bg-card)", borderColor: "var(--border)" }}>
-            <div className="px-5 py-3 border-b" style={{ borderColor: "var(--border)" }}>
-              <span className="font-mono text-xs" style={{ color: "var(--text-muted)" }}>
-                SAF SUPPLIERS & CERTIFICATES
-              </span>
-            </div>
-            <div className="divide-y" style={{ borderColor: "var(--border)" }}>
-              {safSuppliers.map((s) => (
-                <div key={s.name} className="px-5 py-4 flex items-center gap-4 hover:bg-white/[0.02] transition-colors">
-                  <div className="flex-1">
-                    <div className="text-sm font-medium mb-0.5" style={{ color: "var(--text-primary)" }}>{s.name}</div>
-                    <div className="text-xs" style={{ color: "var(--text-muted)" }}>Blend: {s.blend}</div>
-                  </div>
-                  <div className="text-center">
-                    <div className="font-mono text-sm font-bold" style={{ color: "#10b981" }}>{s.volume}t</div>
-                    <div className="text-xs" style={{ color: "var(--text-muted)" }}>volume</div>
-                  </div>
-                  <div className="px-2 py-0.5 rounded font-mono text-xs"
-                    style={{ backgroundColor: "rgba(6,182,212,0.1)", color: "#06b6d4", border: "1px solid rgba(6,182,212,0.2)" }}>
-                    {s.cert}
-                  </div>
-                  <div className="px-2 py-0.5 rounded status-badge"
-                    style={{
-                      color: s.status === "active" ? "#10b981" : "#f59e0b",
-                      backgroundColor: s.status === "active" ? "rgba(16,185,129,0.1)" : "rgba(245,158,11,0.1)",
-                    }}>
-                    {s.status}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Reports tab */}
-        {activeTab === "reports" && (
-          <div className="rounded-xl border overflow-hidden"
-            style={{ backgroundColor: "var(--bg-card)", borderColor: "var(--border)" }}>
-            <div className="px-5 py-3 border-b flex items-center justify-between"
-              style={{ borderColor: "var(--border)" }}>
-              <span className="font-mono text-xs" style={{ color: "var(--text-muted)" }}>
-                AUTOMATED REPORTS
-              </span>
-              <button className="px-3 py-1 rounded-md text-xs font-medium"
-                style={{ backgroundColor: "rgba(16,185,129,0.1)", color: "#10b981", border: "1px solid rgba(16,185,129,0.2)" }}>
-                Generate new report
-              </button>
-            </div>
-            <div className="divide-y" style={{ borderColor: "var(--border)" }}>
-              {reports.map((r) => (
-                <div key={r.name} className="px-5 py-4 flex items-center gap-4 hover:bg-white/[0.02] transition-colors">
-                  <div className="flex-1">
-                    <div className="text-sm font-medium mb-0.5" style={{ color: "var(--text-primary)" }}>{r.name}</div>
-                    <div className="text-xs" style={{ color: "var(--text-muted)" }}>{r.date}</div>
-                  </div>
-                  <span className="px-2 py-0.5 rounded font-mono text-xs"
-                    style={{ backgroundColor: "rgba(14,165,233,0.1)", color: "var(--accent-blue)", border: "1px solid rgba(14,165,233,0.2)" }}>
-                    {r.type}
-                  </span>
-                  <div className="flex items-center gap-2">
-                    {r.status === "generating" ? (
-                      <span className="status-badge" style={{ color: "#f59e0b" }}>Generating...</span>
-                    ) : (
-                      <button className="px-3 py-1 rounded text-xs font-medium"
-                        style={{ backgroundColor: "rgba(16,185,129,0.1)", color: "#10b981", border: "1px solid rgba(16,185,129,0.2)" }}>
-                        Download
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
+        {tab === "dashboard" && <EmissionsTab />}
+        {tab === "saf" && <SafTab />}
+        {tab === "reports" && <ReportsTab />}
+        {tab === "integrations" && <IntegrationsTab />}
       </div>
     </main>
+  );
+}
+
+/* ============== KPI ============== */
+
+function KpiCard({ label, value, change, hint, positive }: {
+  label: string;
+  value: string;
+  change: string;
+  hint: string;
+  positive: boolean;
+}) {
+  return (
+    <div className="card p-5">
+      <div className="label mb-3">{label}</div>
+      <div className="font-mono text-3xl font-bold mb-2"
+        style={{ color: "var(--text-primary)" }}>
+        {value}
+      </div>
+      <div className="flex items-center gap-1.5">
+        <span className="text-xs font-medium"
+          style={{ color: positive ? "#34d399" : "#fbbf24" }}>
+          {change}
+        </span>
+        <span className="text-xs" style={{ color: "var(--text-muted)" }}>
+          {hint}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/* ============== Emissions Tab ============== */
+
+function EmissionsTab() {
+  const maxCo2 = Math.max(...co2Data);
+  const maxSaf = Math.max(...safData);
+
+  return (
+    <div className="grid lg:grid-cols-3 gap-5">
+      {/* Combined chart */}
+      <div className="lg:col-span-2 card p-6">
+        <div className="flex items-center justify-between mb-6">
+          <div>
+            <span className="label">CO₂ vs SAF — 2026</span>
+            <div className="flex items-center gap-4 mt-2">
+              <LegendDot color="#34d399" label="CO₂ (tonnes)" />
+              <LegendDot color="#22d3ee" label="SAF volume (tonnes)" />
+            </div>
+          </div>
+          <span className="px-2.5 py-1 rounded font-mono text-[10px] tracking-widest uppercase"
+            style={{ color: "#34d399", backgroundColor: "rgba(52,211,153,0.12)" }}>
+            Trending down
+          </span>
+        </div>
+
+        <div className="relative pt-6">
+          {/* Bars */}
+          <div className="flex items-end gap-3 h-48">
+            {co2Data.map((co2, i) => {
+              const co2H = (co2 / maxCo2) * 100;
+              const safH = (safData[i] / maxSaf) * 100;
+              return (
+                <div key={i} className="flex-1 flex flex-col items-center gap-2">
+                  <div className="w-full flex items-end gap-1.5 h-44">
+                    <div className="flex-1 rounded-t-md relative group transition-all"
+                      style={{
+                        height: `${co2H}%`,
+                        backgroundColor: i === co2Data.length - 1 ? "#34d399" : "rgba(52,211,153,0.4)",
+                      }}>
+                      <span className="absolute -top-5 left-1/2 -translate-x-1/2 font-mono text-[9px] opacity-0 group-hover:opacity-100 transition-opacity"
+                        style={{ color: "#34d399" }}>
+                        {co2}
+                      </span>
+                    </div>
+                    <div className="flex-1 rounded-t-md relative group transition-all"
+                      style={{
+                        height: `${safH}%`,
+                        backgroundColor: i === safData.length - 1 ? "#22d3ee" : "rgba(34,211,238,0.4)",
+                      }}>
+                      <span className="absolute -top-5 left-1/2 -translate-x-1/2 font-mono text-[9px] opacity-0 group-hover:opacity-100 transition-opacity"
+                        style={{ color: "#22d3ee" }}>
+                        {safData[i]}
+                      </span>
+                    </div>
+                  </div>
+                  <span className="font-mono text-[10px]"
+                    style={{ color: "var(--text-muted)" }}>
+                    {months[i]}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* Scope breakdown */}
+      <div className="card p-6">
+        <div className="label mb-5">Scope breakdown — May</div>
+        <div className="space-y-5">
+          {[
+            { scope: "Scope 1", label: "Direct operations", value: 1840, pct: 47, color: "#34d399" },
+            { scope: "Scope 2", label: "Purchased energy", value: 620, pct: 16, color: "#22d3ee" },
+            { scope: "Scope 3", label: "Value chain", value: 1480, pct: 37, color: "#fbbf24" },
+          ].map((s) => (
+            <div key={s.scope}>
+              <div className="flex items-center justify-between mb-2">
+                <div>
+                  <span className="text-sm font-medium"
+                    style={{ color: "var(--text-primary)" }}>{s.scope}</span>
+                  <span className="text-xs ml-2"
+                    style={{ color: "var(--text-muted)" }}>{s.label}</span>
+                </div>
+                <span className="font-mono text-sm font-bold" style={{ color: s.color }}>
+                  {s.value}t
+                </span>
+              </div>
+              <div className="h-2 rounded-full"
+                style={{ backgroundColor: "var(--bg-secondary)" }}>
+                <div className="h-full rounded-full transition-all"
+                  style={{ width: `${s.pct}%`, backgroundColor: s.color }} />
+              </div>
+              <div className="font-mono text-[10px] mt-1"
+                style={{ color: "var(--text-muted)" }}>
+                {s.pct}% of total
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-7 pt-5 border-t" style={{ borderColor: "var(--border)" }}>
+          <div className="label mb-2">2030 reduction target</div>
+          <div className="h-2.5 rounded-full mb-2 overflow-hidden"
+            style={{ backgroundColor: "var(--bg-secondary)" }}>
+            <div className="h-full rounded-full"
+              style={{
+                width: "41%",
+                background: "linear-gradient(90deg, #34d399, #22d3ee)",
+              }} />
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="font-mono text-xs font-medium" style={{ color: "#34d399" }}>
+              −18.3% achieved
+            </span>
+            <span className="font-mono text-xs" style={{ color: "var(--text-muted)" }}>
+              Target: −45%
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Fuel mix */}
+      <div className="lg:col-span-3 card p-6">
+        <div className="flex items-center justify-between mb-5">
+          <span className="label">Fuel mix — last 12 months</span>
+          <span className="font-mono text-[10px]" style={{ color: "var(--text-muted)" }}>
+            Total: 71,100 t fuel · 2,150 t SAF
+          </span>
+        </div>
+        <div className="flex h-12 rounded-lg overflow-hidden">
+          <div className="flex items-center justify-center transition-all"
+            style={{ width: "92%", backgroundColor: "rgba(52,211,153,0.2)", borderRight: "1px solid var(--border)" }}>
+            <span className="font-mono text-xs font-medium" style={{ color: "#34d399" }}>
+              Conventional Jet A — 91.8%
+            </span>
+          </div>
+          <div className="flex items-center justify-center"
+            style={{ width: "8%", backgroundColor: "rgba(34,211,238,0.25)" }}>
+            <span className="font-mono text-xs font-medium" style={{ color: "#22d3ee" }}>
+              SAF 8.2%
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function LegendDot({ color, label }: { color: string; label: string }) {
+  return (
+    <div className="flex items-center gap-1.5">
+      <span className="w-2 h-2 rounded-full" style={{ backgroundColor: color }} />
+      <span className="text-xs" style={{ color: "var(--text-secondary)" }}>{label}</span>
+    </div>
+  );
+}
+
+/* ============== SAF Tab ============== */
+
+function SafTab() {
+  const [search, setSearch] = useState("");
+  const filtered = useMemo(() =>
+    safSuppliers.filter((s) =>
+      !search || s.name.toLowerCase().includes(search.toLowerCase())
+    ), [search]);
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative flex-1 min-w-[260px]">
+          <input value={search} onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search SAF suppliers..." className="input" />
+        </div>
+        <button className="btn btn-ghost">+ Add supplier</button>
+      </div>
+
+      <div className="card overflow-hidden">
+        <div className="grid grid-cols-12 gap-2 px-5 py-3 border-b label"
+          style={{ borderColor: "var(--border)", backgroundColor: "var(--bg-secondary)" }}>
+          <div className="col-span-4">Supplier</div>
+          <div className="col-span-2">Volume</div>
+          <div className="col-span-2">Blend</div>
+          <div className="col-span-2">Cert · Price</div>
+          <div className="col-span-2 text-right">Status</div>
+        </div>
+
+        <div className="divide-y" style={{ borderColor: "var(--border)" }}>
+          {filtered.map((s) => (
+            <div key={s.name} className="grid grid-cols-12 gap-2 px-5 py-4 items-center">
+              <div className="col-span-4">
+                <div className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>
+                  {s.name}
+                </div>
+                <div className="font-mono text-[10px]"
+                  style={{ color: "var(--text-muted)" }}>
+                  {s.origin}
+                </div>
+              </div>
+              <div className="col-span-2">
+                <div className="font-mono text-base font-bold" style={{ color: "#34d399" }}>
+                  {s.volume}t
+                </div>
+                <div className="font-mono text-[10px]"
+                  style={{ color: "var(--text-muted)" }}>
+                  YTD volume
+                </div>
+              </div>
+              <div className="col-span-2">
+                <div className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>
+                  {s.blend}
+                </div>
+                <div className="font-mono text-[10px]"
+                  style={{ color: "var(--text-muted)" }}>
+                  blend ratio
+                </div>
+              </div>
+              <div className="col-span-2">
+                <div className="px-2 py-0.5 rounded font-mono text-[10px] tracking-widest uppercase inline-block"
+                  style={{
+                    color: "#22d3ee",
+                    backgroundColor: "rgba(34,211,238,0.1)",
+                    border: "1px solid rgba(34,211,238,0.2)",
+                  }}>
+                  {s.cert}
+                </div>
+                <div className="font-mono text-[10px] mt-1"
+                  style={{ color: "var(--text-muted)" }}>
+                  €{s.price}/t
+                </div>
+              </div>
+              <div className="col-span-2 flex justify-end">
+                <span className="px-2 py-0.5 rounded font-mono text-[10px] tracking-widest uppercase"
+                  style={{
+                    color: s.status === "active" ? "#34d399" : "#fbbf24",
+                    backgroundColor: s.status === "active" ? "rgba(52,211,153,0.1)" : "rgba(251,191,36,0.1)",
+                  }}>
+                  {s.status}
+                </span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ============== Reports Tab ============== */
+
+function ReportsTab() {
+  return (
+    <div className="grid lg:grid-cols-3 gap-5">
+      <div className="lg:col-span-2 card overflow-hidden">
+        <div className="px-5 py-3 border-b flex items-center justify-between"
+          style={{ borderColor: "var(--border)" }}>
+          <span className="label">Automated reports</span>
+          <button className="btn btn-ghost">+ New report</button>
+        </div>
+        <div className="divide-y" style={{ borderColor: "var(--border)" }}>
+          {reports.map((r) => (
+            <div key={r.name} className="px-5 py-4 flex items-center gap-4">
+              <div className="flex-1">
+                <div className="text-sm font-medium mb-1"
+                  style={{ color: "var(--text-primary)" }}>{r.name}</div>
+                <div className="flex items-center gap-3 font-mono text-[10px]"
+                  style={{ color: "var(--text-muted)" }}>
+                  <span>{r.date}</span>
+                  <span>·</span>
+                  <span>{r.framework}</span>
+                  <span>·</span>
+                  <span>{r.size}</span>
+                </div>
+              </div>
+              <span className="px-2 py-0.5 rounded font-mono text-[10px] tracking-widest uppercase"
+                style={{
+                  color: tool.accent,
+                  backgroundColor: tool.accentSoft,
+                  border: `1px solid ${tool.accentBorder}`,
+                }}>
+                {r.type}
+              </span>
+              {r.status === "generating" ? (
+                <div className="w-24 h-1.5 rounded-full overflow-hidden"
+                  style={{ backgroundColor: "var(--bg-secondary)" }}>
+                  <div className="h-full rounded-full animate-pulse"
+                    style={{
+                      width: "60%",
+                      background: `linear-gradient(90deg, ${tool.accent}, transparent)`,
+                    }} />
+                </div>
+              ) : (
+                <button className="btn btn-ghost">Download</button>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="card p-6">
+        <div className="label mb-4">Reporting frameworks</div>
+        <div className="space-y-3">
+          {[
+            { name: "CSRD / ESRS E1", coverage: 100 },
+            { name: "EU Taxonomy", coverage: 96 },
+            { name: "GHG Protocol", coverage: 98 },
+            { name: "ReFuelEU SAF", coverage: 100 },
+            { name: "EU ETS Aviation", coverage: 92 },
+            { name: "TCFD", coverage: 78 },
+          ].map((f) => (
+            <div key={f.name}>
+              <div className="flex items-center justify-between mb-1.5">
+                <span className="text-sm" style={{ color: "var(--text-primary)" }}>{f.name}</span>
+                <span className="font-mono text-xs" style={{ color: "#34d399" }}>{f.coverage}%</span>
+              </div>
+              <div className="h-1 rounded-full"
+                style={{ backgroundColor: "var(--bg-secondary)" }}>
+                <div className="h-full rounded-full"
+                  style={{ width: `${f.coverage}%`, backgroundColor: "#34d399" }} />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ============== Integrations Tab ============== */
+
+function IntegrationsTab() {
+  return (
+    <div className="grid md:grid-cols-2 gap-3">
+      {integrations.map((i) => (
+        <div key={i.name} className="card p-5 flex items-center gap-4">
+          <div className="w-10 h-10 rounded-lg flex items-center justify-center"
+            style={{
+              backgroundColor: i.status === "connected" ? "rgba(52,211,153,0.1)" : "rgba(251,191,36,0.1)",
+              border: `1px solid ${i.status === "connected" ? "rgba(52,211,153,0.2)" : "rgba(251,191,36,0.2)"}`,
+            }}>
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+              <path d="M5 9L8 12L13 6" stroke={i.status === "connected" ? "#34d399" : "#fbbf24"}
+                strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </div>
+          <div className="flex-1">
+            <div className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>{i.name}</div>
+            <div className="font-mono text-[10px]" style={{ color: "var(--text-muted)" }}>
+              {i.type} · {i.lastSync}
+            </div>
+          </div>
+          <span className="px-2 py-0.5 rounded font-mono text-[10px] tracking-widest uppercase"
+            style={{
+              color: i.status === "connected" ? "#34d399" : i.status === "syncing" ? "#fbbf24" : "var(--text-muted)",
+              backgroundColor: i.status === "connected" ? "rgba(52,211,153,0.1)" : i.status === "syncing" ? "rgba(251,191,36,0.1)" : "var(--bg-secondary)",
+            }}>
+            {i.status}
+          </span>
+        </div>
+      ))}
+    </div>
   );
 }

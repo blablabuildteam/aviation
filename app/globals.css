@@ -1,112 +1,218 @@
-@import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=IBM+Plex+Sans:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Syne:wght@500;600;700;800&family=IBM+Plex+Sans:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap');
 @import "tailwindcss";
 
 :root {
-  --bg-primary: #060b14;
-  --bg-secondary: #0c1526;
-  --bg-card: #0f1d32;
-  --border: #1a2f4a;
-  --border-bright: #1e3a5f;
+  --bg-primary: #050912;
+  --bg-secondary: #0a1322;
+  --bg-card: #0e1a2e;
+  --bg-elevated: #122340;
+  --border: #182d4a;
+  --border-bright: #1f3a5e;
   --text-primary: #e8f0fe;
-  --text-secondary: #7b9ec4;
-  --text-muted: #3d5a7a;
-  --accent-blue: #0ea5e9;
-  --accent-cyan: #06b6d4;
-  --accent-green: #10b981;
-  --accent-amber: #f59e0b;
-  --accent-red: #ef4444;
-  --glow-blue: rgba(14, 165, 233, 0.15);
-  --glow-cyan: rgba(6, 182, 212, 0.12);
+  --text-secondary: #88a5cc;
+  --text-muted: #4d6c93;
+  --text-faded: #2c4366;
+  --accent-blue: #38bdf8;
+  --accent-cyan: #22d3ee;
+  --accent-green: #34d399;
+  --accent-amber: #fbbf24;
+  --accent-red: #f87171;
+  --accent-violet: #a78bfa;
 }
 
 * {
   box-sizing: border-box;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 html {
   scroll-behavior: smooth;
 }
 
+html,
 body {
   background-color: var(--bg-primary);
   color: var(--text-primary);
-  font-family: 'IBM Plex Sans', sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+  font-family: 'IBM Plex Sans', system-ui, sans-serif;
+  font-feature-settings: 'ss01', 'cv11';
   min-height: 100vh;
 }
 
 h1, h2, h3, h4, h5, h6 {
   font-family: 'Syne', sans-serif;
+  letter-spacing: -0.02em;
 }
 
 .font-mono {
   font-family: 'IBM Plex Mono', monospace;
+  font-feature-settings: 'zero';
 }
 
-/* Radar grid background */
-.bg-radar {
-  background-image: 
-    linear-gradient(rgba(14, 165, 233, 0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(14, 165, 233, 0.03) 1px, transparent 1px);
-  background-size: 40px 40px;
+.font-display {
+  font-family: 'Syne', sans-serif;
+  letter-spacing: -0.025em;
 }
 
-/* Glow effects */
-.glow-blue {
-  box-shadow: 0 0 30px var(--glow-blue), 0 0 60px rgba(14, 165, 233, 0.05);
+::selection {
+  background: rgba(56, 189, 248, 0.25);
+  color: var(--text-primary);
 }
 
-.glow-cyan {
-  box-shadow: 0 0 30px var(--glow-cyan);
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
 }
 
-/* Animated scan line */
-@keyframes scanline {
-  0% { transform: translateY(-100%); }
-  100% { transform: translateY(100vh); }
+::-webkit-scrollbar-track {
+  background: var(--bg-primary);
 }
+
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--border-bright);
+}
+
+/* === Animations === */
 
 @keyframes pulse-dot {
   0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.4; transform: scale(0.85); }
+  50% { opacity: 0.35; transform: scale(0.85); }
 }
 
-@keyframes fadeSlideUp {
-  from { opacity: 0; transform: translateY(20px); }
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(16px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
-@keyframes blink {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0; }
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
-.animate-fade-up {
-  animation: fadeSlideUp 0.6s ease forwards;
+@keyframes scan {
+  0% { transform: translateY(-100%); opacity: 0; }
+  10% { opacity: 0.6; }
+  90% { opacity: 0.6; }
+  100% { transform: translateY(100%); opacity: 0; }
+}
+
+@keyframes orbit {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes ticker {
+  0%, 30% { content: "—"; }
+  30.01%, 60% { content: "/"; }
+  60.01%, 90% { content: "|"; }
+  90.01%, 100% { content: "\\"; }
 }
 
 .animate-pulse-dot {
-  animation: pulse-dot 2s ease-in-out infinite;
+  animation: pulse-dot 2.4s ease-in-out infinite;
 }
 
-.animate-blink {
-  animation: blink 1s step-end infinite;
+.animate-fade-up {
+  opacity: 0;
+  animation: fade-up 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
 }
 
-/* Card hover */
-.tool-card {
-  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+.animate-fade-in {
+  animation: fade-in 0.5s ease forwards;
 }
 
-.tool-card:hover {
+.animate-scan {
+  animation: scan 4s linear infinite;
+}
+
+.animate-orbit {
+  animation: orbit 12s linear infinite;
+}
+
+/* === Components === */
+
+.card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.3s ease;
+}
+
+.card-hover:hover {
   transform: translateY(-2px);
+  border-color: var(--border-bright);
 }
 
-/* Status badge */
-.status-badge {
+.label {
   font-family: 'IBM Plex Mono', monospace;
-  font-size: 0.65rem;
-  letter-spacing: 0.08em;
+  font-size: 10px;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.divider {
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--border),
+    transparent
+  );
+}
+
+/* Button base */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  font-family: 'IBM Plex Sans', sans-serif;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.btn-ghost {
+  color: var(--text-secondary);
+  border-color: var(--border);
+  background: transparent;
+}
+
+.btn-ghost:hover {
+  color: var(--text-primary);
+  border-color: var(--border-bright);
+  background: var(--bg-secondary);
+}
+
+/* Input base */
+.input {
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 13px;
+  color: var(--text-primary);
+  outline: none;
+  transition: border-color 0.15s ease;
+  width: 100%;
+}
+
+.input:focus {
+  border-color: var(--accent-blue);
+}
+
+/* Mask gradient utility */
+.mask-fade-r {
+  mask-image: linear-gradient(90deg, black 70%, transparent);
+  -webkit-mask-image: linear-gradient(90deg, black 70%, transparent);
 }

@@ -1,208 +1,494 @@
-"use client";
-
 import Link from "next/link";
+import { tools } from "@/lib/tools";
+import { Backdrop } from "@/components/Backdrop";
 
-const tools = [
-  {
-    id: "certify",
-    href: "/certify",
-    label: "TOOL — 01",
-    name: "Certification Copilot",
-    tagline: "AI-powered aviation compliance",
-    description:
-      "Parse regulations, detect compliance gaps and track certification requirements across EASA and national authorities — in one workspace.",
-    features: ["Regulation Parser", "Gap Detection", "Requirements Tracker", "AI Chat Assistant"],
-    accent: "#0ea5e9",
-    accentDim: "rgba(14,165,233,0.08)",
-    accentBorder: "rgba(14,165,233,0.2)",
-    status: "beta",
-    statusColor: "#0ea5e9",
-    icon: (
-      <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
-        <path d="M4 20L14 4L24 20H4Z" stroke="#0ea5e9" strokeWidth="1.5" strokeLinejoin="round" />
-        <path d="M9 20V24M19 20V24" stroke="#0ea5e9" strokeWidth="1.5" strokeLinecap="round" />
-        <circle cx="14" cy="13" r="2" fill="#0ea5e9" />
-      </svg>
-    ),
-  },
-  {
-    id: "sustainability",
-    href: "/sustainability",
-    label: "TOOL — 02",
-    name: "Sustainability OS",
-    tagline: "Aviation ESG & emissions cockpit",
-    description:
-      "Central sustainability cockpit for airlines, airports and ground handlers. Track emissions, SAF usage and auto-generate CSRD and EU-taxonomy reports.",
-    features: ["Emissions Dashboard", "SAF Tracking", "Automated Reporting", "Data Integration"],
-    accent: "#10b981",
-    accentDim: "rgba(16,185,129,0.08)",
-    accentBorder: "rgba(16,185,129,0.2)",
-    status: "beta",
-    statusColor: "#10b981",
-    icon: (
-      <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
-        <circle cx="14" cy="14" r="10" stroke="#10b981" strokeWidth="1.5" />
-        <path d="M14 8V14L18 17" stroke="#10b981" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-        <path d="M9 14H6M22 14H19" stroke="#10b981" strokeWidth="1.5" strokeLinecap="round" />
-      </svg>
-    ),
-  },
-  {
-    id: "energy",
-    href: "/energy",
-    label: "TOOL — 03",
-    name: "Energy Digital Twin",
-    tagline: "Airport energy infrastructure simulator",
-    description:
-      "Model electric aircraft charging loads, hydrogen production and grid capacity. Simulate scenarios and plan infrastructure investments with full ROI analysis.",
-    features: ["Energy Flow Dashboard", "Scenario Simulator", "Smart Charging Engine", "Investment Planner"],
-    accent: "#f59e0b",
-    accentDim: "rgba(245,158,11,0.08)",
-    accentBorder: "rgba(245,158,11,0.2)",
-    status: "beta",
-    statusColor: "#f59e0b",
-    icon: (
-      <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
-        <path d="M15 4L7 16H14L13 24L21 12H14L15 4Z" stroke="#f59e0b" strokeWidth="1.5" strokeLinejoin="round" />
-      </svg>
-    ),
-  },
+const stats = [
+  { label: "Tools live", value: "03" },
+  { label: "Sectors", value: "Aerospace" },
+  { label: "Stage", value: "MVP — Q2 2026" },
+];
+
+const ticker = [
+  "EASA — CS-25 amendment 28",
+  "ReFuelEU — SAF mandate active",
+  "CSRD — first reporting cycle",
+  "EU ETS — aviation Scope 1",
+  "Net Zero 2050 — IATA roadmap",
 ];
 
 export default function HomePage() {
   return (
-    <main className="min-h-screen bg-radar" style={{ backgroundColor: "var(--bg-primary)" }}>
+    <main className="min-h-screen relative">
+      <Backdrop />
 
       {/* Top nav */}
-      <nav className="border-b" style={{ borderColor: "var(--border)" }}>
-        <div className="max-w-6xl mx-auto px-6 h-14 flex items-center justify-between">
+      <nav className="border-b sticky top-0 z-30 backdrop-blur-xl"
+        style={{ borderColor: "var(--border)", backgroundColor: "rgba(5,9,18,0.7)" }}>
+        <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-2 h-2 rounded-full animate-pulse-dot" style={{ backgroundColor: "var(--accent-blue)" }} />
-            <span className="font-mono text-sm tracking-widest" style={{ color: "var(--text-secondary)" }}>
-              AEROSTACK
+            <Logo />
+            <span className="font-display text-base font-semibold tracking-tight"
+              style={{ color: "var(--text-primary)" }}>
+              AeroStack
             </span>
+            <span className="hidden md:inline-block label ml-2">Aviation Intelligence</span>
           </div>
-          <span className="font-mono text-xs" style={{ color: "var(--text-muted)" }}>
-            v0.1.0 — PROTOTYPE
-          </span>
+          <div className="hidden md:flex items-center gap-6">
+            <a href="#tools" className="text-sm transition-colors"
+              style={{ color: "var(--text-secondary)" }}>Tools</a>
+            <a href="#why" className="text-sm transition-colors"
+              style={{ color: "var(--text-secondary)" }}>Why AeroStack</a>
+            <a href="#contact" className="text-sm transition-colors"
+              style={{ color: "var(--text-secondary)" }}>Contact</a>
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="hidden md:inline-block font-mono text-[10px] tracking-widest"
+              style={{ color: "var(--text-muted)" }}>v0.1.0</span>
+            <Link href="/certify" className="btn"
+              style={{
+                color: "white",
+                background: "linear-gradient(135deg, var(--accent-blue), #0284c7)",
+                border: "1px solid rgba(56,189,248,0.3)",
+                boxShadow: "0 6px 20px -8px rgba(56,189,248,0.5)",
+              }}>
+              Open platform
+              <Arrow />
+            </Link>
+          </div>
         </div>
       </nav>
 
-      <div className="max-w-6xl mx-auto px-6 py-20">
+      {/* Live ticker */}
+      <div className="border-b py-2 overflow-hidden"
+        style={{ borderColor: "var(--border)", backgroundColor: "rgba(10,19,34,0.4)" }}>
+        <div className="max-w-7xl mx-auto px-6 flex items-center gap-6">
+          <div className="flex items-center gap-2 flex-shrink-0">
+            <span className="w-1.5 h-1.5 rounded-full animate-pulse-dot"
+              style={{ backgroundColor: "var(--accent-green)" }} />
+            <span className="label" style={{ color: "var(--accent-green)" }}>Live regulatory feed</span>
+          </div>
+          <div className="flex items-center gap-8 mask-fade-r overflow-x-auto whitespace-nowrap">
+            {ticker.map((item, i) => (
+              <div key={i} className="flex items-center gap-2 flex-shrink-0">
+                <span className="font-mono text-xs" style={{ color: "var(--text-muted)" }}>
+                  {String(i + 1).padStart(2, "0")} —
+                </span>
+                <span className="font-mono text-xs" style={{ color: "var(--text-secondary)" }}>
+                  {item}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
 
-        {/* Hero */}
-        <div className="mb-20 animate-fade-up">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border mb-8"
-            style={{ borderColor: "var(--border-bright)", backgroundColor: "var(--bg-card)" }}>
-            <div className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: "var(--accent-cyan)" }} />
-            <span className="font-mono text-xs" style={{ color: "var(--text-secondary)" }}>
-              Aviation Intelligence Platform
+      {/* Hero */}
+      <section className="relative">
+        <div className="max-w-7xl mx-auto px-6 pt-20 pb-24 grid lg:grid-cols-12 gap-12">
+          <div className="lg:col-span-7 animate-fade-up">
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border mb-8"
+              style={{ borderColor: "var(--border-bright)", backgroundColor: "var(--bg-secondary)" }}>
+              <span className="w-1.5 h-1.5 rounded-full"
+                style={{ backgroundColor: "var(--accent-cyan)" }} />
+              <span className="font-mono text-[10px] tracking-[0.2em] uppercase"
+                style={{ color: "var(--text-secondary)" }}>
+                Three tools — One platform
+              </span>
+            </div>
+
+            <h1 className="font-display text-[64px] md:text-[88px] font-extrabold leading-[0.92] mb-8"
+              style={{ color: "var(--text-primary)" }}>
+              Software for the<br />
+              <span style={{
+                background: "linear-gradient(120deg, var(--accent-blue) 0%, var(--accent-cyan) 50%, var(--accent-green) 100%)",
+                WebkitBackgroundClip: "text",
+                WebkitTextFillColor: "transparent",
+                backgroundClip: "text",
+              }}>
+                next era
+              </span> of aviation.
+            </h1>
+
+            <p className="text-lg max-w-xl mb-10"
+              style={{ color: "var(--text-secondary)", lineHeight: 1.65 }}>
+              Purpose-built tools for aerospace teams navigating certification,
+              sustainability and electric infrastructure — designed for the
+              decade where aviation transforms.
+            </p>
+
+            <div className="flex flex-wrap gap-3">
+              <Link href="#tools" className="btn"
+                style={{
+                  color: "white",
+                  background: "linear-gradient(135deg, var(--accent-blue), #0284c7)",
+                  border: "1px solid rgba(56,189,248,0.3)",
+                  padding: "12px 22px",
+                  fontSize: 14,
+                  boxShadow: "0 8px 24px -10px rgba(56,189,248,0.5)",
+                }}>
+                Explore the three tools
+                <Arrow />
+              </Link>
+              <Link href="/certify" className="btn btn-ghost"
+                style={{ padding: "12px 22px", fontSize: 14 }}>
+                Try Certification Copilot
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-3 gap-6 mt-16 pt-8 border-t"
+              style={{ borderColor: "var(--border)" }}>
+              {stats.map((s) => (
+                <div key={s.label}>
+                  <div className="font-display text-2xl font-bold mb-1"
+                    style={{ color: "var(--text-primary)" }}>
+                    {s.value}
+                  </div>
+                  <div className="label">{s.label}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Right column — radar / orbital diagram */}
+          <div className="lg:col-span-5 hidden lg:block animate-fade-in">
+            <RadarVisual />
+          </div>
+        </div>
+      </section>
+
+      {/* Tools */}
+      <section id="tools" className="relative py-20 border-t"
+        style={{ borderColor: "var(--border)" }}>
+        <div className="max-w-7xl mx-auto px-6">
+          <div className="flex items-end justify-between mb-12">
+            <div>
+              <span className="label">Section — 02</span>
+              <h2 className="font-display text-4xl md:text-5xl font-bold mt-2"
+                style={{ color: "var(--text-primary)" }}>
+                Three specialized tools.
+              </h2>
+            </div>
+            <span className="hidden md:block font-mono text-xs"
+              style={{ color: "var(--text-muted)" }}>
+              {tools.length} tools • {tools.reduce((acc, t) => acc + t.features.length, 0)} modules
             </span>
           </div>
 
-          <h1 className="text-5xl md:text-7xl font-extrabold tracking-tight mb-6 leading-none"
-            style={{ color: "var(--text-primary)" }}>
-            Three tools.<br />
-            <span style={{
-              background: "linear-gradient(135deg, var(--accent-blue), var(--accent-cyan))",
-              WebkitBackgroundClip: "text",
-              WebkitTextFillColor: "transparent",
-            }}>
-              One platform.
-            </span>
-          </h1>
+          <div className="grid md:grid-cols-3 gap-5">
+            {tools.map((tool, i) => (
+              <Link
+                key={tool.id}
+                href={tool.href}
+                className="card card-hover group block p-7 relative overflow-hidden animate-fade-up"
+                style={{ animationDelay: `${i * 0.08}s` }}
+              >
+                {/* Accent stripe */}
+                <div className="absolute top-0 left-0 right-0 h-px"
+                  style={{
+                    background: `linear-gradient(90deg, transparent, ${tool.accent}, transparent)`,
+                  }} />
 
-          <p className="text-lg max-w-xl" style={{ color: "var(--text-secondary)", lineHeight: "1.7" }}>
-            Purpose-built tools for the aviation sector — from regulatory compliance to sustainability reporting
-            and energy infrastructure planning.
-          </p>
-        </div>
-
-        {/* Tool cards */}
-        <div className="grid md:grid-cols-3 gap-5">
-          {tools.map((tool, i) => (
-            <Link
-              key={tool.id}
-              href={tool.href}
-              className="tool-card block rounded-xl border p-6 group"
-              style={{
-                backgroundColor: "var(--bg-card)",
-                borderColor: "var(--border)",
-                animationDelay: `${i * 0.1}s`,
-              }}
-              onMouseEnter={(e) => {
-                (e.currentTarget as HTMLElement).style.borderColor = tool.accentBorder;
-                (e.currentTarget as HTMLElement).style.boxShadow = `0 0 40px ${tool.accentDim}`;
-              }}
-              onMouseLeave={(e) => {
-                (e.currentTarget as HTMLElement).style.borderColor = "var(--border)";
-                (e.currentTarget as HTMLElement).style.boxShadow = "none";
-              }}
-            >
-              {/* Header */}
-              <div className="flex items-start justify-between mb-5">
-                <div className="p-2 rounded-lg" style={{ backgroundColor: tool.accentDim }}>
-                  {tool.icon}
+                {/* Header */}
+                <div className="flex items-start justify-between mb-7">
+                  <ToolIcon id={tool.id} color={tool.accent} />
+                  <div className="flex flex-col items-end gap-2">
+                    <span className="label" style={{ color: tool.accent }}>
+                      Tool — {tool.number}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="w-1.5 h-1.5 rounded-full animate-pulse-dot"
+                        style={{ backgroundColor: tool.accent }} />
+                      <span className="font-mono text-[10px] tracking-[0.18em] uppercase"
+                        style={{ color: tool.accent }}>
+                        {tool.status}
+                      </span>
+                    </div>
+                  </div>
                 </div>
-                <div className="flex items-center gap-1.5">
-                  <div className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: tool.statusColor }} />
-                  <span className="status-badge" style={{ color: tool.statusColor }}>
-                    {tool.status}
+
+                <h3 className="font-display text-2xl font-bold mb-1.5"
+                  style={{ color: "var(--text-primary)" }}>
+                  {tool.name}
+                </h3>
+                <p className="text-sm mb-5"
+                  style={{ color: tool.accent, fontWeight: 500 }}>
+                  {tool.tagline}
+                </p>
+
+                <p className="text-sm mb-6"
+                  style={{ color: "var(--text-secondary)", lineHeight: 1.65 }}>
+                  {tool.description}
+                </p>
+
+                <div className="space-y-1.5 mb-7">
+                  {tool.features.map((f) => (
+                    <div key={f} className="flex items-center gap-2.5 text-xs"
+                      style={{ color: "var(--text-secondary)" }}>
+                      <div className="w-1 h-1 rounded-full flex-shrink-0"
+                        style={{ backgroundColor: tool.accent }} />
+                      {f}
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex items-center justify-between pt-4 border-t"
+                  style={{ borderColor: "var(--border)" }}>
+                  <span className="text-xs" style={{ color: "var(--text-muted)" }}>
+                    {tool.audience[0]}
                   </span>
+                  <div className="flex items-center gap-1.5 text-sm font-medium group-hover:gap-2.5 transition-all"
+                    style={{ color: tool.accent }}>
+                    Open
+                    <Arrow />
+                  </div>
                 </div>
-              </div>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
 
-              {/* Label */}
-              <div className="font-mono text-xs mb-2" style={{ color: "var(--text-muted)" }}>
-                {tool.label}
-              </div>
-
-              {/* Name */}
-              <h2 className="text-xl font-bold mb-1" style={{ color: "var(--text-primary)" }}>
-                {tool.name}
+      {/* Why section */}
+      <section id="why" className="py-20 border-t" style={{ borderColor: "var(--border)" }}>
+        <div className="max-w-7xl mx-auto px-6">
+          <div className="grid md:grid-cols-2 gap-12 items-start">
+            <div>
+              <span className="label">Section — 03</span>
+              <h2 className="font-display text-4xl md:text-5xl font-bold mt-2 mb-6"
+                style={{ color: "var(--text-primary)" }}>
+                Why the same platform?
               </h2>
-              <p className="text-sm mb-4" style={{ color: tool.accent, fontWeight: 500 }}>
-                {tool.tagline}
+              <p className="text-base mb-6"
+                style={{ color: "var(--text-secondary)", lineHeight: 1.7 }}>
+                Aviation transformation isn&apos;t a single problem — it&apos;s
+                three intersecting ones. Certification, sustainability and
+                energy infrastructure all touch the same data, the same
+                stakeholders and the same regulatory frameworks.
               </p>
-
-              {/* Description */}
-              <p className="text-sm mb-6" style={{ color: "var(--text-secondary)", lineHeight: "1.65" }}>
-                {tool.description}
+              <p className="text-base"
+                style={{ color: "var(--text-secondary)", lineHeight: 1.7 }}>
+                AeroStack treats them as one ecosystem so teams can move from
+                regulation to reporting to infrastructure planning without
+                stitching tools together.
               </p>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              {[
+                { k: "EASA / FAA", v: "Aligned" },
+                { k: "CSRD ready", v: "ESRS E1" },
+                { k: "ReFuelEU", v: "SAF tracking" },
+                { k: "EU Taxonomy", v: "Auto-export" },
+                { k: "Scope 1, 2, 3", v: "GHG Protocol" },
+                { k: "Grid models", v: "DSO compatible" },
+              ].map((it) => (
+                <div key={it.k} className="card p-4">
+                  <div className="label mb-1.5">{it.k}</div>
+                  <div className="text-sm font-medium"
+                    style={{ color: "var(--text-primary)" }}>
+                    {it.v}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
 
-              {/* Features */}
-              <ul className="space-y-1.5 mb-6">
-                {tool.features.map((f) => (
-                  <li key={f} className="flex items-center gap-2 text-xs" style={{ color: "var(--text-secondary)" }}>
-                    <div className="w-1 h-1 rounded-full flex-shrink-0" style={{ backgroundColor: tool.accent }} />
-                    {f}
+      {/* Footer */}
+      <footer id="contact" className="border-t py-12"
+        style={{ borderColor: "var(--border)" }}>
+        <div className="max-w-7xl mx-auto px-6">
+          <div className="grid md:grid-cols-4 gap-10">
+            <div className="md:col-span-2">
+              <div className="flex items-center gap-3 mb-4">
+                <Logo />
+                <span className="font-display text-lg font-semibold"
+                  style={{ color: "var(--text-primary)" }}>
+                  AeroStack
+                </span>
+              </div>
+              <p className="text-sm max-w-md"
+                style={{ color: "var(--text-secondary)", lineHeight: 1.6 }}>
+                Aviation intelligence platform. Three tools. One mission —
+                the cleaner, faster, more compliant aviation industry of
+                tomorrow.
+              </p>
+            </div>
+            <div>
+              <div className="label mb-4">Tools</div>
+              <ul className="space-y-2.5">
+                {tools.map((t) => (
+                  <li key={t.id}>
+                    <Link href={t.href} className="text-sm"
+                      style={{ color: "var(--text-secondary)" }}>
+                      {t.name}
+                    </Link>
                   </li>
                 ))}
               </ul>
-
-              {/* CTA */}
-              <div className="flex items-center gap-2 text-sm font-medium group-hover:gap-3 transition-all"
-                style={{ color: tool.accent }}>
-                Open tool
-                <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-                  <path d="M2 7H12M8 3L12 7L8 11" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              </div>
-            </Link>
-          ))}
+            </div>
+            <div>
+              <div className="label mb-4">Project</div>
+              <ul className="space-y-2.5">
+                <li>
+                  <span className="text-sm" style={{ color: "var(--text-secondary)" }}>
+                    blablabuild
+                  </span>
+                </li>
+                <li>
+                  <span className="text-sm" style={{ color: "var(--text-secondary)" }}>
+                    MVP — 2026
+                  </span>
+                </li>
+              </ul>
+            </div>
+          </div>
+          <div className="mt-12 pt-6 border-t flex flex-wrap items-center justify-between gap-4"
+            style={{ borderColor: "var(--border)" }}>
+            <span className="font-mono text-[10px] tracking-[0.2em] uppercase"
+              style={{ color: "var(--text-muted)" }}>
+              © 2026 AeroStack — Aviation Intelligence
+            </span>
+            <span className="font-mono text-[10px] tracking-[0.2em] uppercase"
+              style={{ color: "var(--text-muted)" }}>
+              Built with Next.js · Hosted on Vercel
+            </span>
+          </div>
         </div>
-
-        {/* Footer */}
-        <div className="mt-20 pt-8 border-t flex items-center justify-between"
-          style={{ borderColor: "var(--border)" }}>
-          <span className="font-mono text-xs" style={{ color: "var(--text-muted)" }}>
-            AEROSTACK — AVIATION INTELLIGENCE
-          </span>
-          <span className="font-mono text-xs" style={{ color: "var(--text-muted)" }}>
-            MVP PROTOTYPE
-          </span>
-        </div>
-      </div>
+      </footer>
     </main>
+  );
+}
+
+function Logo() {
+  return (
+    <div className="relative w-7 h-7 flex items-center justify-center rounded-lg"
+      style={{
+        background: "linear-gradient(135deg, rgba(56,189,248,0.15), rgba(34,211,238,0.05))",
+        border: "1px solid rgba(56,189,248,0.25)",
+      }}>
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+        <path d="M7 1L11.5 11H2.5L7 1Z" fill="#38bdf8" />
+        <path d="M7 5L9.5 11H4.5L7 5Z" fill="#0a1322" />
+      </svg>
+    </div>
+  );
+}
+
+function Arrow() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 13 13" fill="none">
+      <path d="M2 6.5H11M7.5 3L11 6.5L7.5 10"
+        stroke="currentColor" strokeWidth="1.5"
+        strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function ToolIcon({ id, color }: { id: string; color: string }) {
+  const bg = `${color}1A`;
+  return (
+    <div className="w-11 h-11 rounded-xl flex items-center justify-center"
+      style={{ backgroundColor: bg, border: `1px solid ${color}33` }}>
+      {id === "certify" && (
+        <svg width="22" height="22" viewBox="0 0 22 22" fill="none">
+          <path d="M11 2L19 18H3L11 2Z" stroke={color} strokeWidth="1.5" strokeLinejoin="round" />
+          <circle cx="11" cy="11" r="2" fill={color} />
+          <path d="M7 18V20M15 18V20" stroke={color} strokeWidth="1.5" strokeLinecap="round" />
+        </svg>
+      )}
+      {id === "sustainability" && (
+        <svg width="22" height="22" viewBox="0 0 22 22" fill="none">
+          <circle cx="11" cy="11" r="8" stroke={color} strokeWidth="1.5" />
+          <path d="M11 6V11L14 13" stroke={color} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+          <circle cx="11" cy="11" r="1.5" fill={color} />
+        </svg>
+      )}
+      {id === "energy" && (
+        <svg width="22" height="22" viewBox="0 0 22 22" fill="none">
+          <path d="M12 2L5 13H11L10 20L17 9H11L12 2Z" stroke={color} strokeWidth="1.5" strokeLinejoin="round" fill={`${color}22`} />
+        </svg>
+      )}
+    </div>
+  );
+}
+
+function RadarVisual() {
+  return (
+    <div className="relative aspect-square w-full max-w-[440px] mx-auto">
+      {/* Concentric circles */}
+      <svg viewBox="0 0 400 400" className="w-full h-full">
+        <defs>
+          <radialGradient id="radarGrad" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="rgba(56,189,248,0.15)" />
+            <stop offset="100%" stopColor="rgba(56,189,248,0)" />
+          </radialGradient>
+          <linearGradient id="sweep" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="rgba(56,189,248,0.4)" />
+            <stop offset="100%" stopColor="rgba(56,189,248,0)" />
+          </linearGradient>
+        </defs>
+        <circle cx="200" cy="200" r="180" fill="url(#radarGrad)" />
+        {[60, 100, 140, 180].map((r) => (
+          <circle key={r} cx="200" cy="200" r={r}
+            stroke="rgba(56,189,248,0.18)" strokeWidth="1" fill="none" />
+        ))}
+        {/* Cross lines */}
+        <line x1="200" y1="20" x2="200" y2="380"
+          stroke="rgba(56,189,248,0.12)" strokeWidth="1" strokeDasharray="2,4" />
+        <line x1="20" y1="200" x2="380" y2="200"
+          stroke="rgba(56,189,248,0.12)" strokeWidth="1" strokeDasharray="2,4" />
+        <line x1="60" y1="60" x2="340" y2="340"
+          stroke="rgba(56,189,248,0.08)" strokeWidth="1" strokeDasharray="2,4" />
+        <line x1="60" y1="340" x2="340" y2="60"
+          stroke="rgba(56,189,248,0.08)" strokeWidth="1" strokeDasharray="2,4" />
+
+        {/* Sweep line (rotating) */}
+        <g style={{ transformOrigin: "200px 200px", animation: "orbit 8s linear infinite" }}>
+          <line x1="200" y1="200" x2="200" y2="20"
+            stroke="url(#sweep)" strokeWidth="2" />
+        </g>
+
+        {/* Tool dots */}
+        <g>
+          <circle cx="280" cy="130" r="4" fill="#38bdf8">
+            <animate attributeName="r" values="4;6;4" dur="2s" repeatCount="indefinite" />
+          </circle>
+          <circle cx="120" cy="260" r="4" fill="#34d399">
+            <animate attributeName="r" values="4;6;4" dur="2.5s" repeatCount="indefinite" />
+          </circle>
+          <circle cx="290" cy="290" r="4" fill="#fbbf24">
+            <animate attributeName="r" values="4;6;4" dur="3s" repeatCount="indefinite" />
+          </circle>
+        </g>
+
+        {/* Center marker */}
+        <circle cx="200" cy="200" r="6" fill="#38bdf8" />
+        <circle cx="200" cy="200" r="14" fill="none" stroke="#38bdf8" strokeWidth="1" opacity="0.4">
+          <animate attributeName="r" values="6;30;6" dur="3s" repeatCount="indefinite" />
+          <animate attributeName="opacity" values="0.6;0;0.6" dur="3s" repeatCount="indefinite" />
+        </circle>
+      </svg>
+
+      {/* Floating labels */}
+      <div className="absolute top-[24%] right-[20%] flex items-center gap-2 px-2 py-1 rounded card"
+        style={{ borderColor: "rgba(56,189,248,0.3)" }}>
+        <div className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: "#38bdf8" }} />
+        <span className="font-mono text-[9px] tracking-widest"
+          style={{ color: "var(--text-secondary)" }}>CERTIFY</span>
+      </div>
+      <div className="absolute top-[60%] left-[20%] flex items-center gap-2 px-2 py-1 rounded card"
+        style={{ borderColor: "rgba(52,211,153,0.3)" }}>
+        <div className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: "#34d399" }} />
+        <span className="font-mono text-[9px] tracking-widest"
+          style={{ color: "var(--text-secondary)" }}>SUSTAIN</span>
+      </div>
+      <div className="absolute top-[68%] right-[18%] flex items-center gap-2 px-2 py-1 rounded card"
+        style={{ borderColor: "rgba(251,191,36,0.3)" }}>
+        <div className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: "#fbbf24" }} />
+        <span className="font-mono text-[9px] tracking-widest"
+          style={{ color: "var(--text-secondary)" }}>ENERGY</span>
+      </div>
+    </div>
   );
 }

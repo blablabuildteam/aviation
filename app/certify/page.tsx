@@ -1,253 +1,648 @@
 "use client";
 
-import Link from "next/link";
-import { useState } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
+import { ToolNav } from "@/components/ToolNav";
+import { Backdrop } from "@/components/Backdrop";
+import { getTool } from "@/lib/tools";
 
-const requirements = [
-  { id: "CS-25.1309", title: "Equipment, Systems and Installations", status: "compliant", priority: "high" },
-  { id: "CS-E.810", title: "Engine — Type Design", status: "gap", priority: "critical" },
-  { id: "AMC 20-3", title: "Maintenance Review Board", status: "in-progress", priority: "medium" },
-  { id: "CS-25.571", title: "Damage Tolerance and Fatigue", status: "compliant", priority: "high" },
-  { id: "CS-ETSO-C119e", title: "TCAS II Airborne Equipment", status: "gap", priority: "critical" },
-  { id: "AMC-20-29", title: "Lithium Battery Systems", status: "in-progress", priority: "high" },
-];
+const tool = getTool("certify");
 
-const statusConfig = {
-  compliant: { label: "Compliant", color: "#10b981", bg: "rgba(16,185,129,0.1)" },
-  gap: { label: "Gap", color: "#ef4444", bg: "rgba(239,68,68,0.1)" },
-  "in-progress": { label: "In Progress", color: "#f59e0b", bg: "rgba(245,158,11,0.1)" },
+type Status = "compliant" | "gap" | "in-progress";
+type Priority = "critical" | "high" | "medium";
+
+type Requirement = {
+  id: string;
+  title: string;
+  category: string;
+  status: Status;
+  priority: Priority;
+  owner: string;
+  due: string;
+  evidence: number;
+  required: number;
 };
 
-const priorityConfig = {
-  critical: { label: "CRIT", color: "#ef4444" },
-  high: { label: "HIGH", color: "#f59e0b" },
-  medium: { label: "MED", color: "#0ea5e9" },
+const initialRequirements: Requirement[] = [
+  { id: "CS-25.1309", title: "Equipment, Systems and Installations — Safety Assessment", category: "Systems", status: "compliant", priority: "high", owner: "M. Akkerman", due: "2026-07-15", evidence: 12, required: 12 },
+  { id: "CS-E.810", title: "Engine Type Design — Electric Propulsion Architecture", category: "Propulsion", status: "gap", priority: "critical", owner: "L. Vermeer", due: "2026-06-30", evidence: 4, required: 14 },
+  { id: "AMC 20-3", title: "Maintenance Review Board — Initial Schedule Definition", category: "Maintenance", status: "in-progress", priority: "medium", owner: "S. Yildiz", due: "2026-09-01", evidence: 7, required: 10 },
+  { id: "CS-25.571", title: "Damage Tolerance and Fatigue Evaluation", category: "Structures", status: "compliant", priority: "high", owner: "M. Akkerman", due: "2026-08-12", evidence: 18, required: 18 },
+  { id: "CS-ETSO-C119e", title: "TCAS II Airborne Equipment — Functional Compliance", category: "Avionics", status: "gap", priority: "critical", owner: "K. de Boer", due: "2026-06-15", evidence: 2, required: 9 },
+  { id: "AMC 20-29", title: "Lithium Battery Systems — Thermal Runaway Protection", category: "Propulsion", status: "in-progress", priority: "high", owner: "L. Vermeer", due: "2026-07-22", evidence: 8, required: 11 },
+  { id: "SC E-19", title: "Special Conditions — Hybrid Electric Propulsion", category: "Propulsion", status: "in-progress", priority: "critical", owner: "L. Vermeer", due: "2026-08-30", evidence: 5, required: 16 },
+  { id: "CS-25.1316", title: "System Lightning Protection", category: "Systems", status: "compliant", priority: "medium", owner: "K. de Boer", due: "2026-09-15", evidence: 6, required: 6 },
+  { id: "CS-25.831", title: "Cabin Ventilation Air Quality", category: "Cabin", status: "compliant", priority: "medium", owner: "S. Yildiz", due: "2026-10-01", evidence: 9, required: 9 },
+];
+
+const statusConfig: Record<Status, { label: string; color: string; bg: string }> = {
+  compliant: { label: "Compliant", color: "#34d399", bg: "rgba(52,211,153,0.12)" },
+  gap: { label: "Gap detected", color: "#f87171", bg: "rgba(248,113,113,0.12)" },
+  "in-progress": { label: "In progress", color: "#fbbf24", bg: "rgba(251,191,36,0.12)" },
 };
 
-const chatMessages = [
-  { role: "user", text: "Welke eisen gelden voor elektrisch taxiën?" },
-  {
-    role: "assistant",
-    text: "Voor elektrisch taxiën (e-taxi) zijn de volgende EASA-requirements relevant:\n\n• CS-25.1309 — Systeem safety assessment voor het elektrische aandrijfsysteem\n• AMC 20-29 — Lithium batterijsystemen en thermal runaway protectie\n• CS-E.810 — Type certificering van de elektromotoren\n\nZorg ook voor een compliance matrix t.o.v. Special Conditions SC/E-19 voor hybride en volledig elektrische voortstuwing.",
-  },
+const priorityConfig: Record<Priority, { label: string; color: string }> = {
+  critical: { label: "CRIT", color: "#f87171" },
+  high: { label: "HIGH", color: "#fbbf24" },
+  medium: { label: "MED", color: "#38bdf8" },
+};
+
+const suggestedPrompts = [
+  "Welke eisen gelden voor elektrisch taxiën?",
+  "Welke documenten ontbreken voor CS-E.810?",
+  "Wat is de status van TCAS II compliance?",
+  "Vat de huidige gaps samen voor het audit team",
 ];
+
+const aiResponses: Record<string, string> = {
+  "elektrisch": "Voor elektrisch taxiën (e-taxi) zijn de volgende EASA-requirements relevant:\n\n• CS-25.1309 — System safety assessment voor het elektrische aandrijfsysteem\n• AMC 20-29 — Lithium batterijsystemen en thermal runaway protectie\n• CS-E.810 — Type certificering van de elektromotoren\n• SC E-19 — Special Conditions voor hybride en volledig elektrische voortstuwing\n\nZorg ook voor een compliance matrix t.o.v. de EASA Special Conditions SC/E-19 en koppel je test campaign rechtstreeks aan AMC 20-29 paragrafen 4.3 en 5.1.",
+  "documenten": "Voor CS-E.810 ontbreken momenteel:\n\n1. Type Design Review report (TDR-E810-003)\n2. Failure Mode and Effects Analysis (FMEA-PROP-V2)\n3. Endurance test data — minimum 150 hour campaign\n4. Vibration qualification per RTCA DO-160G section 8\n5. Software Quality Assurance evidence per DO-178C DAL-A\n\n→ Aanbeveling: prioriteer items 1 en 2 vóór de A-PMR review op 2026-06-30.",
+  "tcas": "TCAS II — Status: GAP DETECTED\n\nHuidig: 2 van 9 evidence items submitted.\n\nOntbrekende items:\n• Functional flight test report (CS-ETSO-C119e §3.2)\n• Interoperability test with Mode S transponder\n• Aural alert verification (RTCA DO-185B)\n• Performance test in dense traffic scenario\n• Software lifecycle data per DO-178C\n\nDeadline: 2026-06-15 (24 dagen). Eigenaar: K. de Boer.",
+  "gaps": "Huidige open gaps (gesorteerd op urgentie):\n\n[CRIT] CS-ETSO-C119e — TCAS II — deadline in 24 dagen\n[CRIT] CS-E.810 — Engine Type Design — deadline in 39 dagen\n[CRIT] SC E-19 — Hybrid Propulsion — deadline in 99 dagen\n[HIGH] AMC 20-29 — Lithium Battery Systems — deadline in 61 dagen\n\nTotaal: 4 actieve gaps, waarvan 3 critical. Aanbevolen om volgende week een audit standup te plannen rondom de twee deadlines in juni.",
+  "default": "Ik heb je vraag verwerkt. Op basis van de huidige certificeringscontext (EASA CS-25 amendment 28, ReFuelEU mandates en je actieve project workspace) raad ik aan om de relevante requirements te koppelen aan je test campaign.\n\nWil je dat ik een specifieke requirement-set genereer of een document parse?",
+};
+
+function getResponse(query: string): string {
+  const q = query.toLowerCase();
+  if (q.includes("elektr") || q.includes("taxi")) return aiResponses["elektrisch"];
+  if (q.includes("document") || q.includes("ontbreek") || q.includes("missing") || q.includes("e.810")) return aiResponses["documenten"];
+  if (q.includes("tcas") || q.includes("c119")) return aiResponses["tcas"];
+  if (q.includes("gap") || q.includes("samenvat") || q.includes("audit") || q.includes("status")) return aiResponses["gaps"];
+  return aiResponses["default"];
+}
+
+type ChatMsg = { role: "user" | "assistant"; text: string; ts: number };
 
 export default function CertifyPage() {
-  const [activeTab, setActiveTab] = useState<"workspace" | "chat" | "upload">("workspace");
-  const [inputValue, setInputValue] = useState("");
+  const [tab, setTab] = useState<"workspace" | "chat" | "upload">("workspace");
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<Status | "all">("all");
+  const [requirements] = useState(initialRequirements);
 
-  const stats = {
+  const filtered = useMemo(() => {
+    return requirements.filter((r) => {
+      const matchesSearch =
+        !search ||
+        r.id.toLowerCase().includes(search.toLowerCase()) ||
+        r.title.toLowerCase().includes(search.toLowerCase());
+      const matchesStatus = statusFilter === "all" || r.status === statusFilter;
+      return matchesSearch && matchesStatus;
+    });
+  }, [requirements, search, statusFilter]);
+
+  const stats = useMemo(() => ({
     total: requirements.length,
     compliant: requirements.filter((r) => r.status === "compliant").length,
     gaps: requirements.filter((r) => r.status === "gap").length,
     inProgress: requirements.filter((r) => r.status === "in-progress").length,
-  };
+    completion: Math.round(
+      (requirements.reduce((acc, r) => acc + r.evidence, 0) /
+        requirements.reduce((acc, r) => acc + r.required, 0)) * 100
+    ),
+  }), [requirements]);
 
   return (
-    <main className="min-h-screen" style={{ backgroundColor: "var(--bg-primary)" }}>
-      {/* Nav */}
-      <nav className="border-b sticky top-0 z-10 backdrop-blur-md"
-        style={{ borderColor: "var(--border)", backgroundColor: "rgba(6,11,20,0.9)" }}>
-        <div className="max-w-7xl mx-auto px-6 h-14 flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <Link href="/" className="font-mono text-xs hover:opacity-70 transition-opacity"
-              style={{ color: "var(--text-muted)" }}>
-              ← AEROSTACK
-            </Link>
-            <div className="w-px h-4" style={{ backgroundColor: "var(--border)" }} />
-            <span className="font-mono text-xs" style={{ color: "var(--accent-blue)" }}>
-              CERTIFICATION COPILOT
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="w-1.5 h-1.5 rounded-full animate-pulse-dot" style={{ backgroundColor: "var(--accent-blue)" }} />
-            <span className="font-mono text-xs" style={{ color: "var(--text-muted)" }}>BETA</span>
-          </div>
-        </div>
-      </nav>
+    <main className="min-h-screen relative">
+      <Backdrop />
+      <ToolNav tool={tool} />
 
-      <div className="max-w-7xl mx-auto px-6 py-8">
+      <div className="max-w-7xl mx-auto px-6 py-10">
         {/* Header */}
-        <div className="mb-8">
-          <h1 className="text-3xl font-extrabold mb-2" style={{ color: "var(--text-primary)" }}>
-            Certification Workspace
-          </h1>
-          <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
-            Requirements tracking, gap analysis and AI-assisted compliance for aviation certification programs.
-          </p>
+        <div className="mb-10 flex items-end justify-between">
+          <div>
+            <span className="label">Workspace · electric-aircraft-program</span>
+            <h1 className="font-display text-4xl font-bold mt-2 mb-2"
+              style={{ color: "var(--text-primary)" }}>
+              Certification Workspace
+            </h1>
+            <p className="text-base max-w-2xl"
+              style={{ color: "var(--text-secondary)" }}>
+              Track requirements, detect gaps and chat with the AI assistant
+              about EASA, FAA and national aviation authorities.
+            </p>
+          </div>
+          <div className="hidden md:flex items-center gap-2">
+            <button className="btn btn-ghost">Export PDF</button>
+            <button className="btn"
+              style={{
+                color: "white",
+                background: "linear-gradient(135deg, var(--accent-blue), #0284c7)",
+                border: "1px solid rgba(56,189,248,0.3)",
+              }}>
+              + New requirement
+            </button>
+          </div>
         </div>
 
-        {/* Stats row */}
-        <div className="grid grid-cols-4 gap-4 mb-8">
-          {[
-            { label: "Total Requirements", value: stats.total, color: "var(--text-primary)" },
-            { label: "Compliant", value: stats.compliant, color: "#10b981" },
-            { label: "Gaps Detected", value: stats.gaps, color: "#ef4444" },
-            { label: "In Progress", value: stats.inProgress, color: "#f59e0b" },
-          ].map((stat) => (
-            <div key={stat.label} className="rounded-xl border p-4"
-              style={{ backgroundColor: "var(--bg-card)", borderColor: "var(--border)" }}>
-              <div className="text-2xl font-bold mb-1" style={{ color: stat.color, fontFamily: "IBM Plex Mono" }}>
-                {stat.value}
-              </div>
-              <div className="text-xs" style={{ color: "var(--text-muted)" }}>{stat.label}</div>
-            </div>
-          ))}
+        {/* Stats */}
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-10">
+          <StatCard label="Total" value={stats.total} hint="requirements" />
+          <StatCard label="Compliant" value={stats.compliant} color="#34d399" hint={`${Math.round((stats.compliant/stats.total)*100)}%`} />
+          <StatCard label="Gaps" value={stats.gaps} color="#f87171" hint="active" />
+          <StatCard label="In progress" value={stats.inProgress} color="#fbbf24" hint="open" />
+          <StatCard label="Evidence" value={`${stats.completion}%`} color="#38bdf8" hint="completion" big />
         </div>
 
         {/* Tabs */}
-        <div className="flex gap-1 mb-6 border-b" style={{ borderColor: "var(--border)" }}>
-          {(["workspace", "chat", "upload"] as const).map((tab) => (
-            <button
-              key={tab}
-              onClick={() => setActiveTab(tab)}
-              className="px-4 py-2.5 text-xs font-medium font-mono tracking-widest uppercase transition-colors"
+        <div className="flex gap-1 mb-6 border-b items-end"
+          style={{ borderColor: "var(--border)" }}>
+          {(["workspace", "chat", "upload"] as const).map((t) => (
+            <button key={t} onClick={() => setTab(t)}
+              className="px-5 py-3 font-mono text-[11px] tracking-[0.18em] uppercase transition-colors"
               style={{
-                color: activeTab === tab ? "var(--accent-blue)" : "var(--text-muted)",
-                borderBottom: activeTab === tab ? "1px solid var(--accent-blue)" : "1px solid transparent",
+                color: tab === t ? tool.accent : "var(--text-muted)",
+                borderBottom: `2px solid ${tab === t ? tool.accent : "transparent"}`,
                 marginBottom: "-1px",
-              }}
-            >
-              {tab === "workspace" ? "Requirements" : tab === "chat" ? "AI Assistant" : "Upload Docs"}
+              }}>
+              {t === "workspace" ? "Requirements tracker" : t === "chat" ? "AI Assistant" : "Document parser"}
             </button>
           ))}
         </div>
 
-        {/* Workspace tab */}
-        {activeTab === "workspace" && (
-          <div className="rounded-xl border overflow-hidden"
-            style={{ backgroundColor: "var(--bg-card)", borderColor: "var(--border)" }}>
-            <div className="px-5 py-3 border-b flex items-center justify-between"
-              style={{ borderColor: "var(--border)" }}>
-              <span className="font-mono text-xs" style={{ color: "var(--text-muted)" }}>
-                REQUIREMENTS TRACKER — {requirements.length} ITEMS
-              </span>
-              <button className="px-3 py-1 rounded-md text-xs font-medium"
-                style={{ backgroundColor: "rgba(14,165,233,0.1)", color: "var(--accent-blue)", border: "1px solid rgba(14,165,233,0.2)" }}>
-                + Add requirement
+        {tab === "workspace" && (
+          <WorkspaceTab
+            filtered={filtered}
+            search={search}
+            setSearch={setSearch}
+            statusFilter={statusFilter}
+            setStatusFilter={setStatusFilter}
+            allRequirements={requirements}
+          />
+        )}
+        {tab === "chat" && <ChatTab />}
+        {tab === "upload" && <UploadTab />}
+      </div>
+    </main>
+  );
+}
+
+/* ============== Stat Card ============== */
+
+function StatCard({ label, value, hint, color, big }: {
+  label: string;
+  value: number | string;
+  hint?: string;
+  color?: string;
+  big?: boolean;
+}) {
+  return (
+    <div className="card p-4">
+      <div className="label mb-2">{label}</div>
+      <div className={`font-mono font-bold mb-1 ${big ? "text-3xl" : "text-2xl"}`}
+        style={{ color: color || "var(--text-primary)" }}>
+        {value}
+      </div>
+      {hint && (
+        <div className="text-xs" style={{ color: "var(--text-muted)" }}>
+          {hint}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ============== Workspace Tab ============== */
+
+function WorkspaceTab({ filtered, search, setSearch, statusFilter, setStatusFilter, allRequirements }: {
+  filtered: Requirement[];
+  search: string;
+  setSearch: (v: string) => void;
+  statusFilter: Status | "all";
+  setStatusFilter: (v: Status | "all") => void;
+  allRequirements: Requirement[];
+}) {
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-3 mb-5">
+        <div className="relative flex-1 min-w-[260px]">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none"
+            className="absolute left-3.5 top-1/2 -translate-y-1/2"
+            style={{ color: "var(--text-muted)" }}>
+            <circle cx="6" cy="6" r="4.5" stroke="currentColor" strokeWidth="1.5" />
+            <path d="M9.5 9.5L12 12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+          </svg>
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search by ID or title..."
+            className="input pl-10"
+          />
+        </div>
+        <div className="flex items-center gap-1 p-1 rounded-lg border"
+          style={{ borderColor: "var(--border)", backgroundColor: "var(--bg-secondary)" }}>
+          {(["all", "compliant", "in-progress", "gap"] as const).map((s) => {
+            const count = s === "all" ? allRequirements.length : allRequirements.filter(r => r.status === s).length;
+            const isActive = statusFilter === s;
+            return (
+              <button key={s} onClick={() => setStatusFilter(s)}
+                className="px-3 py-1.5 rounded font-mono text-[10px] tracking-widest uppercase transition-colors"
+                style={{
+                  color: isActive ? "var(--text-primary)" : "var(--text-muted)",
+                  backgroundColor: isActive ? "var(--bg-elevated)" : "transparent",
+                }}>
+                {s === "all" ? "All" : s === "in-progress" ? "Progress" : s} <span style={{ opacity: 0.6 }}>{count}</span>
               </button>
-            </div>
-            <div className="divide-y" style={{ borderColor: "var(--border)" }}>
-              {requirements.map((req) => {
-                const s = statusConfig[req.status as keyof typeof statusConfig];
-                const p = priorityConfig[req.priority as keyof typeof priorityConfig];
-                return (
-                  <div key={req.id} className="px-5 py-4 flex items-center gap-4 hover:bg-white/[0.02] transition-colors">
-                    <div className="font-mono text-xs w-28 flex-shrink-0" style={{ color: "var(--accent-blue)" }}>
-                      {req.id}
-                    </div>
-                    <div className="flex-1 text-sm" style={{ color: "var(--text-primary)" }}>
-                      {req.title}
-                    </div>
-                    <div className="flex items-center gap-2 flex-shrink-0">
-                      <span className="status-badge px-2 py-0.5 rounded"
-                        style={{ color: p.color, backgroundColor: "transparent", border: `1px solid ${p.color}33` }}>
-                        {p.label}
-                      </span>
-                      <span className="status-badge px-2 py-0.5 rounded"
-                        style={{ color: s.color, backgroundColor: s.bg }}>
-                        {s.label}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
+            );
+          })}
+        </div>
+      </div>
 
-        {/* Chat tab */}
-        {activeTab === "chat" && (
-          <div className="rounded-xl border flex flex-col" style={{
-            backgroundColor: "var(--bg-card)", borderColor: "var(--border)", height: "500px"
-          }}>
-            <div className="px-5 py-3 border-b" style={{ borderColor: "var(--border)" }}>
-              <span className="font-mono text-xs" style={{ color: "var(--text-muted)" }}>
-                AI ASSISTANT — EASA REGULATIONS & COMPLIANCE
-              </span>
-            </div>
-            <div className="flex-1 overflow-y-auto p-5 space-y-4">
-              {chatMessages.map((msg, i) => (
-                <div key={i} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
-                  <div className={`max-w-2xl rounded-xl px-4 py-3 text-sm`}
+      <div className="card overflow-hidden">
+        <div className="grid grid-cols-12 px-5 py-3 border-b label"
+          style={{ borderColor: "var(--border)", backgroundColor: "var(--bg-secondary)" }}>
+          <div className="col-span-2">ID</div>
+          <div className="col-span-4">Requirement</div>
+          <div className="col-span-2">Owner · Due</div>
+          <div className="col-span-2">Evidence</div>
+          <div className="col-span-2 text-right">Status</div>
+        </div>
+
+        <div className="divide-y" style={{ borderColor: "var(--border)" }}>
+          {filtered.map((req) => {
+            const s = statusConfig[req.status];
+            const p = priorityConfig[req.priority];
+            const pct = (req.evidence / req.required) * 100;
+            return (
+              <div key={req.id}
+                className="grid grid-cols-12 items-center gap-2 px-5 py-4 transition-colors hover:bg-white/[0.02]">
+                <div className="col-span-2 flex items-center gap-2">
+                  <span className="font-mono text-xs px-2 py-0.5 rounded border"
                     style={{
-                      backgroundColor: msg.role === "user" ? "rgba(14,165,233,0.15)" : "var(--bg-secondary)",
-                      color: "var(--text-primary)",
-                      border: `1px solid ${msg.role === "user" ? "rgba(14,165,233,0.2)" : "var(--border)"}`,
-                      whiteSpace: "pre-line",
-                      lineHeight: "1.65",
+                      color: p.color,
+                      borderColor: `${p.color}33`,
+                      backgroundColor: `${p.color}10`,
                     }}>
-                    {msg.text}
+                    {p.label}
+                  </span>
+                </div>
+                <div className="col-span-4">
+                  <div className="font-mono text-xs mb-0.5"
+                    style={{ color: tool.accent }}>{req.id}</div>
+                  <div className="text-sm" style={{ color: "var(--text-primary)" }}>
+                    {req.title}
+                  </div>
+                  <div className="font-mono text-[10px] mt-0.5"
+                    style={{ color: "var(--text-faded)" }}>
+                    {req.category.toUpperCase()}
                   </div>
                 </div>
-              ))}
-              <div className="flex justify-start">
-                <div className="px-4 py-3 rounded-xl text-sm flex items-center gap-2"
-                  style={{ backgroundColor: "var(--bg-secondary)", border: "1px solid var(--border)", color: "var(--text-muted)" }}>
-                  <div className="flex gap-1">
-                    {[0, 1, 2].map((i) => (
-                      <div key={i} className="w-1.5 h-1.5 rounded-full" style={{
-                        backgroundColor: "var(--accent-blue)",
-                        animation: `pulse-dot 1.2s ease-in-out ${i * 0.2}s infinite`,
-                      }} />
-                    ))}
+                <div className="col-span-2">
+                  <div className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                    {req.owner}
                   </div>
-                  Analyzing regulations...
+                  <div className="font-mono text-[10px]"
+                    style={{ color: "var(--text-muted)" }}>
+                    DUE {req.due}
+                  </div>
+                </div>
+                <div className="col-span-2">
+                  <div className="flex items-center gap-2 mb-1">
+                    <div className="flex-1 h-1.5 rounded-full"
+                      style={{ backgroundColor: "var(--bg-secondary)" }}>
+                      <div className="h-full rounded-full transition-all"
+                        style={{
+                          width: `${pct}%`,
+                          backgroundColor: pct === 100 ? "#34d399" : pct < 30 ? "#f87171" : "#fbbf24",
+                        }} />
+                    </div>
+                    <span className="font-mono text-[10px]"
+                      style={{ color: "var(--text-muted)" }}>
+                      {req.evidence}/{req.required}
+                    </span>
+                  </div>
+                </div>
+                <div className="col-span-2 flex justify-end">
+                  <span className="px-2 py-1 rounded font-mono text-[10px] tracking-widest uppercase"
+                    style={{ color: s.color, backgroundColor: s.bg }}>
+                    {s.label}
+                  </span>
                 </div>
               </div>
+            );
+          })}
+          {filtered.length === 0 && (
+            <div className="px-5 py-10 text-center"
+              style={{ color: "var(--text-muted)" }}>
+              <div className="text-sm">No requirements match your filters.</div>
             </div>
-            <div className="p-4 border-t" style={{ borderColor: "var(--border)" }}>
-              <div className="flex gap-3">
-                <input
-                  value={inputValue}
-                  onChange={(e) => setInputValue(e.target.value)}
-                  placeholder='Ask anything — "What documents are missing for CS-E.810?"'
-                  className="flex-1 rounded-lg px-4 py-2.5 text-sm outline-none"
-                  style={{
-                    backgroundColor: "var(--bg-secondary)",
-                    border: "1px solid var(--border)",
-                    color: "var(--text-primary)",
-                  }}
-                  onFocus={(e) => { e.currentTarget.style.borderColor = "rgba(14,165,233,0.4)"; }}
-                  onBlur={(e) => { e.currentTarget.style.borderColor = "var(--border)"; }}
-                />
-                <button className="px-4 py-2 rounded-lg text-sm font-medium"
-                  style={{ backgroundColor: "var(--accent-blue)", color: "white" }}>
-                  Send
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+          )}
+        </div>
+      </div>
+    </>
+  );
+}
 
-        {/* Upload tab */}
-        {activeTab === "upload" && (
-          <div className="rounded-xl border" style={{ backgroundColor: "var(--bg-card)", borderColor: "var(--border)" }}>
-            <div className="p-12 flex flex-col items-center justify-center text-center" style={{ minHeight: "300px" }}>
-              <div className="w-16 h-16 rounded-2xl flex items-center justify-center mb-5"
-                style={{ backgroundColor: "rgba(14,165,233,0.08)", border: "1px dashed rgba(14,165,233,0.3)" }}>
-                <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
-                  <path d="M14 4V18M8 10L14 4L20 10" stroke="#0ea5e9" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                  <path d="M5 22H23" stroke="#0ea5e9" strokeWidth="1.5" strokeLinecap="round" />
+/* ============== Chat Tab ============== */
+
+function ChatTab() {
+  const [messages, setMessages] = useState<ChatMsg[]>([
+    {
+      role: "assistant",
+      text: "Welkom in de Certification Copilot. Ik ben getraind op EASA CS-25, FAA Part 25, ICAO Annex 8 en je projectdocumentatie. Stel een vraag, of klik een suggestie hieronder.",
+      ts: Date.now(),
+    },
+  ]);
+  const [input, setInput] = useState("");
+  const [thinking, setThinking] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
+  }, [messages, thinking]);
+
+  function send(query: string) {
+    if (!query.trim() || thinking) return;
+    setMessages((m) => [...m, { role: "user", text: query, ts: Date.now() }]);
+    setInput("");
+    setThinking(true);
+    setTimeout(() => {
+      setMessages((m) => [
+        ...m,
+        { role: "assistant", text: getResponse(query), ts: Date.now() },
+      ]);
+      setThinking(false);
+    }, 1200 + Math.random() * 600);
+  }
+
+  return (
+    <div className="card flex flex-col" style={{ height: "640px" }}>
+      <div className="px-5 py-3 border-b flex items-center justify-between"
+        style={{ borderColor: "var(--border)" }}>
+        <div className="flex items-center gap-3">
+          <div className="w-2 h-2 rounded-full animate-pulse-dot" style={{ backgroundColor: tool.accent }} />
+          <span className="label">AI Assistant — EASA · FAA · ICAO</span>
+        </div>
+        <span className="font-mono text-[10px]" style={{ color: "var(--text-muted)" }}>
+          gpt-4-turbo · 128k ctx
+        </span>
+      </div>
+
+      <div ref={scrollRef} className="flex-1 overflow-y-auto p-6 space-y-5">
+        {messages.map((msg, i) => (
+          <div key={i} className={`flex gap-3 animate-fade-up ${msg.role === "user" ? "flex-row-reverse" : ""}`}>
+            {msg.role === "assistant" && (
+              <div className="w-8 h-8 rounded-lg flex-shrink-0 flex items-center justify-center"
+                style={{ backgroundColor: tool.accentSoft, border: `1px solid ${tool.accentBorder}` }}>
+                <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                  <path d="M7 1L11.5 11H2.5L7 1Z" fill={tool.accent} />
                 </svg>
               </div>
-              <h3 className="text-lg font-bold mb-2" style={{ color: "var(--text-primary)" }}>
-                Upload Regulatory Documents
-              </h3>
-              <p className="text-sm mb-6 max-w-sm" style={{ color: "var(--text-secondary)" }}>
-                Upload PDFs, certification documents or EASA rules. The AI will parse them into actionable requirements and compliance checklists.
-              </p>
-              <button className="px-5 py-2.5 rounded-lg text-sm font-medium"
-                style={{ backgroundColor: "rgba(14,165,233,0.1)", color: "var(--accent-blue)", border: "1px solid rgba(14,165,233,0.2)" }}>
-                Select files to upload
-              </button>
-              <p className="text-xs mt-3" style={{ color: "var(--text-muted)" }}>
-                Supports PDF, DOCX, XLSX — max 50MB per file
-              </p>
+            )}
+            <div className={`max-w-2xl rounded-2xl px-4 py-3 text-sm`}
+              style={{
+                backgroundColor: msg.role === "user" ? tool.accentSoft : "var(--bg-secondary)",
+                color: "var(--text-primary)",
+                border: `1px solid ${msg.role === "user" ? tool.accentBorder : "var(--border)"}`,
+                whiteSpace: "pre-line",
+                lineHeight: 1.65,
+              }}>
+              {msg.text}
+            </div>
+          </div>
+        ))}
+
+        {thinking && (
+          <div className="flex gap-3 animate-fade-in">
+            <div className="w-8 h-8 rounded-lg flex-shrink-0 flex items-center justify-center"
+              style={{ backgroundColor: tool.accentSoft, border: `1px solid ${tool.accentBorder}` }}>
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                <path d="M7 1L11.5 11H2.5L7 1Z" fill={tool.accent} />
+              </svg>
+            </div>
+            <div className="px-4 py-3 rounded-2xl flex items-center gap-2 text-sm"
+              style={{
+                backgroundColor: "var(--bg-secondary)",
+                border: "1px solid var(--border)",
+                color: "var(--text-muted)",
+              }}>
+              <div className="flex gap-1">
+                {[0, 1, 2].map((i) => (
+                  <div key={i} className="w-1.5 h-1.5 rounded-full"
+                    style={{
+                      backgroundColor: tool.accent,
+                      animation: `pulse-dot 1.2s ease-in-out ${i * 0.2}s infinite`,
+                    }} />
+                ))}
+              </div>
+              <span>Analyzing regulations...</span>
             </div>
           </div>
         )}
       </div>
-    </main>
+
+      {messages.length === 1 && !thinking && (
+        <div className="px-5 pb-3">
+          <div className="label mb-2.5">Suggested prompts</div>
+          <div className="flex flex-wrap gap-2">
+            {suggestedPrompts.map((p) => (
+              <button key={p} onClick={() => send(p)}
+                className="px-3 py-1.5 rounded-full text-xs transition-colors"
+                style={{
+                  border: "1px solid var(--border)",
+                  color: "var(--text-secondary)",
+                  backgroundColor: "var(--bg-secondary)",
+                }}>
+                {p}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="p-4 border-t" style={{ borderColor: "var(--border)" }}>
+        <div className="flex gap-3">
+          <input
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && send(input)}
+            placeholder='Ask anything — "What documents are missing for CS-E.810?"'
+            className="input"
+            disabled={thinking}
+          />
+          <button onClick={() => send(input)}
+            disabled={thinking || !input.trim()}
+            className="btn"
+            style={{
+              color: "white",
+              background: thinking || !input.trim()
+                ? "var(--bg-secondary)"
+                : `linear-gradient(135deg, ${tool.accent}, #0284c7)`,
+              border: `1px solid ${thinking || !input.trim() ? "var(--border)" : tool.accentBorder}`,
+              opacity: thinking || !input.trim() ? 0.5 : 1,
+            }}>
+            Send
+            <svg width="13" height="13" viewBox="0 0 13 13" fill="none">
+              <path d="M2 6.5H11M7.5 3L11 6.5L7.5 10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ============== Upload Tab ============== */
+
+type UploadedDoc = {
+  id: string;
+  name: string;
+  size: string;
+  status: "parsing" | "ready" | "queued";
+  requirements: number;
+  type: string;
+};
+
+function UploadTab() {
+  const [docs, setDocs] = useState<UploadedDoc[]>([
+    { id: "1", name: "EASA-CS-25-Amendment-28.pdf", size: "12.4 MB", status: "ready", requirements: 142, type: "EASA" },
+    { id: "2", name: "Project-Type-Design-V3.pdf", size: "8.1 MB", status: "ready", requirements: 87, type: "INTERNAL" },
+    { id: "3", name: "FMEA-Propulsion-System.docx", size: "2.3 MB", status: "parsing", requirements: 0, type: "INTERNAL" },
+  ]);
+  const [dragOver, setDragOver] = useState(false);
+
+  function simulateUpload(name: string) {
+    const id = Math.random().toString(36).slice(2);
+    setDocs((d) => [
+      { id, name, size: "—", status: "queued", requirements: 0, type: "INTERNAL" },
+      ...d,
+    ]);
+    setTimeout(() => {
+      setDocs((d) => d.map((x) => x.id === id ? { ...x, status: "parsing", size: `${Math.floor(Math.random() * 12 + 1)}.${Math.floor(Math.random() * 9)} MB` } : x));
+    }, 800);
+    setTimeout(() => {
+      setDocs((d) => d.map((x) => x.id === id ? { ...x, status: "ready", requirements: Math.floor(Math.random() * 100 + 20) } : x));
+    }, 3500);
+  }
+
+  return (
+    <div className="grid lg:grid-cols-3 gap-5">
+      {/* Drop zone */}
+      <div className="lg:col-span-2">
+        <div
+          onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+          onDragLeave={() => setDragOver(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragOver(false);
+            const files = Array.from(e.dataTransfer.files);
+            files.forEach((f) => simulateUpload(f.name));
+          }}
+          className="card p-12 flex flex-col items-center justify-center text-center transition-all"
+          style={{
+            borderStyle: "dashed",
+            borderColor: dragOver ? tool.accent : "var(--border-bright)",
+            backgroundColor: dragOver ? tool.accentSoft : "var(--bg-card)",
+            minHeight: 360,
+          }}
+        >
+          <div className="w-16 h-16 rounded-2xl flex items-center justify-center mb-5"
+            style={{ backgroundColor: tool.accentSoft, border: `1px solid ${tool.accentBorder}` }}>
+            <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+              <path d="M14 4V18M8 10L14 4L20 10" stroke={tool.accent} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M5 22H23" stroke={tool.accent} strokeWidth="1.5" strokeLinecap="round" />
+            </svg>
+          </div>
+          <h3 className="font-display text-xl font-bold mb-2"
+            style={{ color: "var(--text-primary)" }}>
+            Upload Regulatory Documents
+          </h3>
+          <p className="text-sm max-w-md mb-6"
+            style={{ color: "var(--text-secondary)", lineHeight: 1.6 }}>
+            Drop PDFs, certification documents or EASA rules here. The AI will
+            parse them into actionable requirements and link them to your
+            workspace.
+          </p>
+          <button onClick={() => simulateUpload(`document-${Date.now()}.pdf`)}
+            className="btn"
+            style={{
+              color: "white",
+              background: `linear-gradient(135deg, ${tool.accent}, #0284c7)`,
+              border: `1px solid ${tool.accentBorder}`,
+              padding: "10px 20px",
+            }}>
+            Simulate file upload
+          </button>
+          <p className="font-mono text-[10px] tracking-widest mt-4 uppercase"
+            style={{ color: "var(--text-muted)" }}>
+            PDF · DOCX · XLSX — max 50MB per file
+          </p>
+        </div>
+
+        <div className="mt-5 grid grid-cols-3 gap-3">
+          {[
+            { label: "Total parsed", value: docs.filter(d => d.status === "ready").length },
+            { label: "Reqs extracted", value: docs.reduce((acc, d) => acc + d.requirements, 0) },
+            { label: "Currently parsing", value: docs.filter(d => d.status === "parsing").length },
+          ].map((s) => (
+            <div key={s.label} className="card p-4">
+              <div className="label mb-1.5">{s.label}</div>
+              <div className="font-mono text-xl font-bold"
+                style={{ color: "var(--text-primary)" }}>
+                {s.value}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Uploaded queue */}
+      <div className="card overflow-hidden">
+        <div className="px-5 py-3 border-b" style={{ borderColor: "var(--border)" }}>
+          <span className="label">Document queue · {docs.length}</span>
+        </div>
+        <div className="divide-y" style={{ borderColor: "var(--border)" }}>
+          {docs.map((d) => (
+            <div key={d.id} className="px-5 py-4 flex items-start gap-3">
+              <div className="w-8 h-8 rounded-lg flex-shrink-0 flex items-center justify-center mt-0.5"
+                style={{
+                  backgroundColor: d.type === "EASA" ? "rgba(56,189,248,0.1)" : "rgba(251,191,36,0.1)",
+                  border: `1px solid ${d.type === "EASA" ? "rgba(56,189,248,0.2)" : "rgba(251,191,36,0.2)"}`,
+                }}>
+                <svg width="13" height="13" viewBox="0 0 13 13" fill="none">
+                  <path d="M3 1H8L11 4V12H3V1Z" stroke={d.type === "EASA" ? "#38bdf8" : "#fbbf24"}
+                    strokeWidth="1.3" strokeLinejoin="round" />
+                  <path d="M8 1V4H11" stroke={d.type === "EASA" ? "#38bdf8" : "#fbbf24"}
+                    strokeWidth="1.3" strokeLinejoin="round" />
+                </svg>
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="text-sm font-medium truncate" style={{ color: "var(--text-primary)" }}>
+                  {d.name}
+                </div>
+                <div className="font-mono text-[10px] mt-0.5 flex items-center gap-2"
+                  style={{ color: "var(--text-muted)" }}>
+                  <span>{d.size}</span>
+                  <span>·</span>
+                  <span>{d.type}</span>
+                  {d.status === "ready" && (
+                    <>
+                      <span>·</span>
+                      <span style={{ color: tool.accent }}>{d.requirements} reqs</span>
+                    </>
+                  )}
+                </div>
+                {d.status === "parsing" && (
+                  <div className="mt-2 h-1 rounded-full overflow-hidden"
+                    style={{ backgroundColor: "var(--bg-secondary)" }}>
+                    <div className="h-full rounded-full animate-pulse"
+                      style={{
+                        width: "60%",
+                        background: `linear-gradient(90deg, ${tool.accent}, transparent)`,
+                      }} />
+                  </div>
+                )}
+              </div>
+              <span className="px-2 py-0.5 rounded font-mono text-[10px] tracking-widest uppercase"
+                style={{
+                  color: d.status === "ready" ? "#34d399" : d.status === "parsing" ? "#fbbf24" : "var(--text-muted)",
+                  backgroundColor: d.status === "ready" ? "rgba(52,211,153,0.1)" : d.status === "parsing" ? "rgba(251,191,36,0.1)" : "var(--bg-secondary)",
+                }}>
+                {d.status}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
   );
 }
