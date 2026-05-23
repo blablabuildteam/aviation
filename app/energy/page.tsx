@@ -4,13 +4,35 @@ import { useState, useMemo } from "react";
 import { ToolNav } from "@/components/ToolNav";
 import { Backdrop } from "@/components/Backdrop";
 import { getTool } from "@/lib/tools";
+import { useLocalStorage } from "@/hooks/useLocalStorage";
+import { useToast } from "@/components/Toast";
 
 const tool = getTool("energy");
 
-type Tab = "dashboard" | "simulator" | "investments";
+type Tab = "dashboard" | "simulator" | "compare" | "investments";
+
+type SavedScenario = {
+  id: string;
+  name: string;
+  createdAt: number;
+  aircraft: number;
+  chargers: number;
+  solar: number;
+  battery: number;
+  hydrogen: number;
+  peakLoad: number;
+  gridStress: number;
+  annualCost: number;
+  co2Annual: number;
+};
 
 export default function EnergyPage() {
   const [tab, setTab] = useState<Tab>("dashboard");
+  const [savedScenarios, setSavedScenarios] = useLocalStorage<SavedScenario[]>(
+    "energy-saved-scenarios-v1",
+    [],
+  );
+  const { toast } = useToast();
 
   return (
     <main className="min-h-screen relative">
@@ -58,21 +80,52 @@ export default function EnergyPage() {
         {/* Tabs */}
         <div className="flex gap-1 mb-6 border-b items-end overflow-x-auto"
           style={{ borderColor: "var(--border)" }}>
-          {(["dashboard", "simulator", "investments"] as const).map((t) => (
+          {(["dashboard", "simulator", "compare", "investments"] as const).map((t) => (
             <button key={t} onClick={() => setTab(t)}
-              className="px-5 py-3 font-mono text-[11px] tracking-[0.18em] uppercase transition-colors whitespace-nowrap"
+              className="px-5 py-3 font-mono text-[11px] tracking-[0.18em] uppercase transition-colors whitespace-nowrap flex items-center gap-2"
               style={{
                 color: tab === t ? tool.accent : "var(--text-muted)",
                 borderBottom: `2px solid ${tab === t ? tool.accent : "transparent"}`,
                 marginBottom: "-1px",
               }}>
-              {t === "dashboard" ? "Energy Flow" : t === "simulator" ? "Scenario Simulator" : "Investments"}
+              {t === "dashboard" ? "Energy Flow" :
+                t === "simulator" ? "Scenario Simulator" :
+                t === "compare" ? "Compare" : "Investments"}
+              {t === "compare" && savedScenarios.length > 0 && (
+                <span className="px-1.5 py-0.5 rounded font-mono text-[9px]"
+                  style={{ color: tool.accent, backgroundColor: tool.accentSoft }}>
+                  {savedScenarios.length}
+                </span>
+              )}
             </button>
           ))}
         </div>
 
         {tab === "dashboard" && <FlowDashboard />}
-        {tab === "simulator" && <Simulator />}
+        {tab === "simulator" && (
+          <Simulator
+            savedScenarios={savedScenarios}
+            onSave={(s) => {
+              setSavedScenarios((arr) => [s, ...arr]);
+              toast("Scenario saved", { type: "success", description: s.name });
+            }}
+          />
+        )}
+        {tab === "compare" && (
+          <CompareTab
+            scenarios={savedScenarios}
+            onDelete={(id) => {
+              setSavedScenarios((arr) => arr.filter((s) => s.id !== id));
+              toast("Scenario deleted", { type: "info" });
+            }}
+            onClear={() => {
+              if (confirm("Delete all saved scenarios?")) {
+                setSavedScenarios([]);
+                toast("Cleared", { type: "info" });
+              }
+            }}
+          />
+        )}
         {tab === "investments" && <Investments />}
       </div>
     </main>
@@ -351,13 +404,18 @@ const scenarioPresets: ScenarioPreset[] = [
   },
 ];
 
-function Simulator() {
+function Simulator({ savedScenarios, onSave }: {
+  savedScenarios: SavedScenario[];
+  onSave: (s: SavedScenario) => void;
+}) {
   const [activePreset, setActivePreset] = useState<string>("2027");
   const [aircraft, setAircraft] = useState(10);
   const [chargers, setChargers] = useState(20);
   const [solar, setSolar] = useState(6);
   const [battery, setBattery] = useState(24);
   const [hydrogen, setHydrogen] = useState(0);
+  const [saveOpen, setSaveOpen] = useState(false);
+  const [saveName, setSaveName] = useState("");
 
   function loadPreset(p: ScenarioPreset) {
     setActivePreset(p.id);
@@ -485,6 +543,28 @@ function Simulator() {
 
       {/* Outputs */}
       <div className="lg:col-span-3 space-y-5">
+        <div className="flex items-center justify-between">
+          <span className="label">Simulation output</span>
+          <div className="flex items-center gap-2">
+            <span className="font-mono text-[10px]" style={{ color: "var(--text-muted)" }}>
+              {savedScenarios.length} saved
+            </span>
+            <button onClick={() => {
+              const presetName = scenarioPresets.find((p) => p.id === activePreset)?.label || "Custom";
+              setSaveName(`${presetName} — ${aircraft} aircraft`);
+              setSaveOpen(true);
+            }}
+              className="font-mono text-[10px] tracking-widest uppercase px-2.5 py-1.5 rounded border transition-colors"
+              style={{
+                borderColor: tool.accentBorder,
+                backgroundColor: tool.accentSoft,
+                color: tool.accent,
+              }}>
+              ↓ Save scenario
+            </button>
+          </div>
+        </div>
+
         <div className="grid grid-cols-2 gap-3">
           <SimResult label="Peak load" value={`${sim.peakLoad} MW`}
             hint="across full electrification" color={tool.accent} />
@@ -542,6 +622,242 @@ function Simulator() {
           </div>
         </div>
       </div>
+      </div>
+
+      {saveOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center px-4 animate-fade-in"
+          onClick={() => setSaveOpen(false)}
+          style={{ backgroundColor: "rgba(5,9,18,0.6)", backdropFilter: "blur(4px)", animationDuration: "0.2s" }}>
+          <div onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-xl border overflow-hidden animate-fade-up"
+            style={{
+              backgroundColor: "var(--bg-card)",
+              borderColor: "var(--border-bright)",
+              boxShadow: "0 32px 60px -16px rgba(0,0,0,0.6)",
+              animationDuration: "0.2s",
+            }}>
+            <div className="h-1" style={{ backgroundColor: tool.accent }} />
+            <div className="px-6 py-5 border-b" style={{ borderColor: "var(--border)" }}>
+              <h3 className="font-display text-lg font-bold" style={{ color: "var(--text-primary)" }}>
+                Save this scenario
+              </h3>
+              <p className="text-xs mt-1" style={{ color: "var(--text-muted)" }}>
+                Saved scenarios appear in the Compare tab.
+              </p>
+            </div>
+            <div className="px-6 py-5">
+              <label className="label block mb-1.5">Scenario name</label>
+              <input value={saveName} onChange={(e) => setSaveName(e.target.value)}
+                placeholder="e.g. 2030 conservative" className="input"
+                autoFocus
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && saveName.trim()) {
+                    onSave({
+                      id: Math.random().toString(36).slice(2),
+                      name: saveName.trim(),
+                      createdAt: Date.now(),
+                      aircraft, chargers, solar, battery, hydrogen,
+                      peakLoad: Number(sim.peakLoad),
+                      gridStress: sim.gridStress,
+                      annualCost: Number(sim.annualCost),
+                      co2Annual: sim.co2Annual,
+                    });
+                    setSaveOpen(false);
+                  }
+                }} />
+              <div className="grid grid-cols-4 gap-2 mt-4 text-xs">
+                {[
+                  { l: "Aircraft", v: aircraft },
+                  { l: "Solar MW", v: solar },
+                  { l: "Chargers", v: chargers },
+                  { l: "Battery", v: `${battery} MWh` },
+                ].map((x) => (
+                  <div key={x.l} className="rounded p-2"
+                    style={{ backgroundColor: "var(--bg-secondary)", border: "1px solid var(--border)" }}>
+                    <div className="font-mono text-[10px] tracking-widest uppercase"
+                      style={{ color: "var(--text-muted)" }}>{x.l}</div>
+                    <div className="font-mono text-sm font-bold"
+                      style={{ color: "var(--text-primary)" }}>{x.v}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="px-6 py-4 border-t flex justify-end gap-2"
+              style={{ borderColor: "var(--border)", backgroundColor: "var(--bg-secondary)" }}>
+              <button onClick={() => setSaveOpen(false)} className="btn btn-ghost">Cancel</button>
+              <button onClick={() => {
+                onSave({
+                  id: Math.random().toString(36).slice(2),
+                  name: saveName.trim(),
+                  createdAt: Date.now(),
+                  aircraft, chargers, solar, battery, hydrogen,
+                  peakLoad: Number(sim.peakLoad),
+                  gridStress: sim.gridStress,
+                  annualCost: Number(sim.annualCost),
+                  co2Annual: sim.co2Annual,
+                });
+                setSaveOpen(false);
+              }} disabled={!saveName.trim()} className="btn"
+                style={{
+                  color: "white",
+                  background: saveName.trim() ? `linear-gradient(135deg, ${tool.accent}, #d97706)` : "var(--bg-secondary)",
+                  border: `1px solid ${saveName.trim() ? tool.accentBorder : "var(--border)"}`,
+                  opacity: saveName.trim() ? 1 : 0.5,
+                }}>
+                Save
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ============== Compare Tab ============== */
+
+function CompareTab({ scenarios, onDelete, onClear }: {
+  scenarios: SavedScenario[];
+  onDelete: (id: string) => void;
+  onClear: () => void;
+}) {
+  if (scenarios.length === 0) {
+    return (
+      <div className="card p-12 text-center">
+        <div className="w-16 h-16 rounded-2xl mx-auto flex items-center justify-center mb-5"
+          style={{ backgroundColor: tool.accentSoft, border: `1px solid ${tool.accentBorder}` }}>
+          <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+            <rect x="4" y="6" width="8" height="16" rx="1.5" stroke={tool.accent} strokeWidth="1.4" />
+            <rect x="16" y="10" width="8" height="12" rx="1.5" stroke={tool.accent} strokeWidth="1.4" />
+          </svg>
+        </div>
+        <h3 className="font-display text-xl font-bold mb-2"
+          style={{ color: "var(--text-primary)" }}>
+          No saved scenarios yet
+        </h3>
+        <p className="text-sm max-w-md mx-auto"
+          style={{ color: "var(--text-secondary)" }}>
+          Open the Scenario Simulator, adjust the sliders, and click{" "}
+          <span style={{ color: tool.accent }}>Save scenario</span> to start
+          comparing options side by side.
+        </p>
+      </div>
+    );
+  }
+
+  // Find baseline (first added) and compute deltas
+  const baseline = scenarios[scenarios.length - 1];
+
+  const metrics: Array<{ key: keyof SavedScenario; label: string; unit: string; better: "lower" | "higher"; color: string }> = [
+    { key: "peakLoad", label: "Peak load", unit: "MW", better: "lower", color: tool.accent },
+    { key: "gridStress", label: "Grid stress", unit: "%", better: "lower", color: "#fbbf24" },
+    { key: "annualCost", label: "Annual cost", unit: "€M", better: "lower", color: "#f87171" },
+    { key: "co2Annual", label: "CO₂ emissions", unit: "t/yr", better: "lower", color: "#34d399" },
+  ];
+
+  return (
+    <div className="space-y-5">
+      <div className="flex items-center justify-between">
+        <div>
+          <span className="label">Side-by-side comparison · {scenarios.length} scenarios</span>
+          <div className="text-xs mt-1" style={{ color: "var(--text-muted)" }}>
+            Baseline: <span style={{ color: tool.accent }}>{baseline.name}</span> (oldest saved)
+          </div>
+        </div>
+        <button onClick={onClear} className="btn btn-ghost text-xs"
+          style={{ color: "#f87171", borderColor: "rgba(248,113,113,0.2)" }}>
+          Clear all
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        {scenarios.map((s, idx) => {
+          const isBaseline = s.id === baseline.id;
+          return (
+            <div key={s.id} className="card p-5 relative">
+              <div className="flex items-start justify-between mb-4">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="font-mono text-[10px] tracking-widest uppercase"
+                      style={{ color: "var(--text-muted)" }}>
+                      #{idx + 1}
+                    </span>
+                    {isBaseline && (
+                      <span className="font-mono text-[9px] tracking-widest uppercase px-1.5 py-0.5 rounded"
+                        style={{ color: tool.accent, backgroundColor: tool.accentSoft }}>
+                        Baseline
+                      </span>
+                    )}
+                  </div>
+                  <h3 className="font-display text-base font-bold truncate"
+                    style={{ color: "var(--text-primary)" }}>
+                    {s.name}
+                  </h3>
+                  <div className="font-mono text-[10px] mt-0.5"
+                    style={{ color: "var(--text-muted)" }}>
+                    {new Date(s.createdAt).toLocaleDateString()}
+                  </div>
+                </div>
+                <button onClick={() => onDelete(s.id)}
+                  className="w-6 h-6 rounded flex items-center justify-center flex-shrink-0"
+                  style={{ color: "var(--text-muted)" }}>
+                  <svg width="11" height="11" viewBox="0 0 11 11" fill="none">
+                    <path d="M2 2L9 9M9 2L2 9" stroke="currentColor"
+                      strokeWidth="1.4" strokeLinecap="round" />
+                  </svg>
+                </button>
+              </div>
+
+              <div className="space-y-2.5">
+                {metrics.map((m) => {
+                  const val = s[m.key] as number;
+                  const baseVal = baseline[m.key] as number;
+                  const delta = isBaseline ? 0 : val - baseVal;
+                  const pct = isBaseline || baseVal === 0 ? 0 : (delta / baseVal) * 100;
+                  const isBetter = m.better === "lower" ? delta < 0 : delta > 0;
+                  return (
+                    <div key={m.key} className="flex items-baseline justify-between">
+                      <span className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                        {m.label}
+                      </span>
+                      <div className="flex items-baseline gap-2">
+                        <span className="font-mono text-base font-bold"
+                          style={{ color: m.color }}>
+                          {typeof val === "number" ? val.toLocaleString() : val} {m.unit}
+                        </span>
+                        {!isBaseline && delta !== 0 && (
+                          <span className="font-mono text-[10px] font-medium"
+                            style={{ color: isBetter ? "#34d399" : "#f87171" }}>
+                            {delta > 0 ? "+" : ""}{pct.toFixed(0)}%
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="mt-4 pt-3 border-t grid grid-cols-3 gap-2 font-mono text-[10px]"
+                style={{ borderColor: "var(--border)", color: "var(--text-muted)" }}>
+                <div>
+                  <div className="tracking-widest uppercase">Aircraft</div>
+                  <div className="text-sm font-bold"
+                    style={{ color: "var(--text-primary)" }}>{s.aircraft}</div>
+                </div>
+                <div>
+                  <div className="tracking-widest uppercase">Solar MW</div>
+                  <div className="text-sm font-bold"
+                    style={{ color: "var(--text-primary)" }}>{s.solar}</div>
+                </div>
+                <div>
+                  <div className="tracking-widest uppercase">Battery</div>
+                  <div className="text-sm font-bold"
+                    style={{ color: "var(--text-primary)" }}>{s.battery}</div>
+                </div>
+              </div>
+            </div>
+          );
+        })}
       </div>
     </div>
   );

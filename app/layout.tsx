@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { ToastProvider } from "@/components/Toast";
+import { CommandPalette } from "@/components/CommandPalette";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://aviation-blablabuild.vercel.app"),
@@ -47,7 +49,12 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body className="antialiased">{children}</body>
+      <body className="antialiased">
+        <ToastProvider>
+          {children}
+          <CommandPalette />
+        </ToastProvider>
+      </body>
     </html>
   );
 }

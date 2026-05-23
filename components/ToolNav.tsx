@@ -1,3 +1,5 @@
+"use client";
+
 import Link from "next/link";
 import { Tool } from "@/lib/tools";
 import { ToolSwitcher } from "./ToolSwitcher";
@@ -50,6 +52,10 @@ export function ToolNav({ tool }: { tool: Tool }) {
             </span>
           </div>
           <button
+            onClick={() => {
+              const ev = new KeyboardEvent("keydown", { key: "k", metaKey: true, bubbles: true });
+              window.dispatchEvent(ev);
+            }}
             className="hidden md:flex items-center gap-2 px-2.5 py-1.5 rounded-md border transition-colors"
             style={{
               borderColor: "var(--border)",

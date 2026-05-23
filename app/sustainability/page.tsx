@@ -1,16 +1,24 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useRef, useState, useMemo } from "react";
 import { ToolNav } from "@/components/ToolNav";
 import { Backdrop } from "@/components/Backdrop";
 import { getTool } from "@/lib/tools";
+import { useLocalStorage } from "@/hooks/useLocalStorage";
+import { useToast } from "@/components/Toast";
 
 const tool = getTool("sustainability");
 
-const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun"];
-const co2Data = [4820, 5100, 4650, 4390, 4180, 3940];
-const safData = [180, 210, 290, 340, 410, 490];
-const fuelData = [12400, 12800, 11900, 11200, 10700, 10100];
+type EmissionRow = { month: string; co2: number; saf: number; fuel: number };
+
+const defaultEmissions: EmissionRow[] = [
+  { month: "Jan", co2: 4820, saf: 180, fuel: 12400 },
+  { month: "Feb", co2: 5100, saf: 210, fuel: 12800 },
+  { month: "Mar", co2: 4650, saf: 290, fuel: 11900 },
+  { month: "Apr", co2: 4390, saf: 340, fuel: 11200 },
+  { month: "May", co2: 4180, saf: 410, fuel: 10700 },
+  { month: "Jun", co2: 3940, saf: 490, fuel: 10100 },
+];
 
 const safSuppliers = [
   { name: "Neste MY SAF", origin: "Rotterdam, NL", volume: 490, cert: "ISCC+", blend: "10.0%", status: "active", price: 1840 },
@@ -41,14 +49,19 @@ type Period = "ytd" | "month" | "quarter" | "year";
 export default function SustainabilityPage() {
   const [tab, setTab] = useState<Tab>("dashboard");
   const [period, setPeriod] = useState<Period>("ytd");
+  const [emissions, setEmissions] = useLocalStorage<EmissionRow[]>(
+    "sustainability-emissions-v1",
+    defaultEmissions,
+  );
+  const { toast } = useToast();
 
-  const totalCO2 = co2Data.reduce((a, b) => a + b, 0);
-  const lastCO2 = co2Data[co2Data.length - 1];
-  const prevCO2 = co2Data[co2Data.length - 2];
+  const totalCO2 = emissions.reduce((a, b) => a + b.co2, 0);
+  const lastCO2 = emissions[emissions.length - 1]?.co2 || 0;
+  const prevCO2 = emissions[emissions.length - 2]?.co2 || 1;
   const co2Change = (((lastCO2 - prevCO2) / prevCO2) * 100).toFixed(1);
-  const totalSAF = safData.reduce((a, b) => a + b, 0);
-  const totalFuel = fuelData.reduce((a, b) => a + b, 0);
-  const safPct = ((totalSAF / totalFuel) * 100).toFixed(1);
+  const totalSAF = emissions.reduce((a, b) => a + b.saf, 0);
+  const totalFuel = emissions.reduce((a, b) => a + b.fuel, 0);
+  const safPct = totalFuel > 0 ? ((totalSAF / totalFuel) * 100).toFixed(1) : "0.0";
 
   return (
     <main className="min-h-screen relative">
@@ -126,7 +139,14 @@ export default function SustainabilityPage() {
           ))}
         </div>
 
-        {tab === "dashboard" && <EmissionsTab />}
+        {tab === "dashboard" && (
+          <EmissionsTab
+            emissions={emissions}
+            setEmissions={setEmissions}
+            onImported={(count) => toast("CSV imported", { type: "success", description: `${count} rows loaded` })}
+            onError={(msg) => toast("Import failed", { type: "error", description: msg })}
+          />
+        )}
         {tab === "saf" && <SafTab />}
         {tab === "mandate" && <MandateTab />}
         {tab === "reports" && <ReportsTab />}
@@ -167,61 +187,144 @@ function KpiCard({ label, value, change, hint, positive }: {
 
 /* ============== Emissions Tab ============== */
 
-function EmissionsTab() {
-  const maxCo2 = Math.max(...co2Data);
-  const maxSaf = Math.max(...safData);
+function parseCsv(text: string): EmissionRow[] {
+  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  if (lines.length < 2) throw new Error("CSV must have a header row and at least one data row");
+
+  const header = lines[0].toLowerCase().split(",").map((h) => h.trim());
+  const monthIdx = header.findIndex((h) => h === "month");
+  const co2Idx = header.findIndex((h) => h === "co2" || h === "co2_t" || h === "co2 (t)");
+  const safIdx = header.findIndex((h) => h === "saf" || h === "saf_t" || h === "saf (t)");
+  const fuelIdx = header.findIndex((h) => h === "fuel" || h === "fuel_t" || h === "fuel (t)");
+
+  if (monthIdx < 0 || co2Idx < 0 || safIdx < 0 || fuelIdx < 0) {
+    throw new Error("Required columns: month, co2, saf, fuel");
+  }
+
+  const rows: EmissionRow[] = [];
+  for (let i = 1; i < lines.length; i++) {
+    const cols = lines[i].split(",").map((c) => c.trim());
+    const co2 = Number(cols[co2Idx]);
+    const saf = Number(cols[safIdx]);
+    const fuel = Number(cols[fuelIdx]);
+    if (!cols[monthIdx]) continue;
+    if (isNaN(co2) || isNaN(saf) || isNaN(fuel)) continue;
+    rows.push({ month: cols[monthIdx], co2, saf, fuel });
+  }
+  if (rows.length === 0) throw new Error("No valid data rows found");
+  return rows;
+}
+
+function EmissionsTab({ emissions, setEmissions, onImported, onError }: {
+  emissions: EmissionRow[];
+  setEmissions: (v: EmissionRow[] | ((prev: EmissionRow[]) => EmissionRow[])) => void;
+  onImported: (count: number) => void;
+  onError: (msg: string) => void;
+}) {
+  const maxCo2 = Math.max(...emissions.map((e) => e.co2), 1);
+  const maxSaf = Math.max(...emissions.map((e) => e.saf), 1);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  function downloadTemplate() {
+    const template = [
+      "month,co2,saf,fuel",
+      "Jan,4820,180,12400",
+      "Feb,5100,210,12800",
+      "Mar,4650,290,11900",
+    ].join("\n");
+    const blob = new Blob([template], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "emissions-template.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function handleFile(file: File) {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const rows = parseCsv((e.target?.result as string) || "");
+        setEmissions(rows);
+        onImported(rows.length);
+      } catch (err) {
+        onError((err as Error).message);
+      }
+    };
+    reader.onerror = () => onError("Could not read file");
+    reader.readAsText(file);
+  }
 
   return (
     <div className="grid lg:grid-cols-3 gap-5">
       {/* Combined chart */}
       <div className="lg:col-span-2 card p-6">
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex items-start justify-between mb-6 flex-wrap gap-3">
           <div>
-            <span className="label">CO₂ vs SAF — 2026</span>
+            <span className="label">CO₂ vs SAF — {emissions.length} periods</span>
             <div className="flex items-center gap-4 mt-2">
               <LegendDot color="#34d399" label="CO₂ (tonnes)" />
               <LegendDot color="#22d3ee" label="SAF volume (tonnes)" />
             </div>
           </div>
-          <span className="px-2.5 py-1 rounded font-mono text-[10px] tracking-widest uppercase"
-            style={{ color: "#34d399", backgroundColor: "rgba(52,211,153,0.12)" }}>
-            Trending down
-          </span>
+          <div className="flex items-center gap-2">
+            <button onClick={downloadTemplate}
+              className="font-mono text-[10px] tracking-widest uppercase px-2.5 py-1.5 rounded border transition-colors"
+              style={{ borderColor: "var(--border)", color: "var(--text-muted)" }}>
+              Template
+            </button>
+            <button onClick={() => fileRef.current?.click()}
+              className="font-mono text-[10px] tracking-widest uppercase px-2.5 py-1.5 rounded border transition-colors"
+              style={{
+                borderColor: "rgba(52,211,153,0.3)",
+                backgroundColor: "rgba(52,211,153,0.08)",
+                color: "#34d399",
+              }}>
+              ↑ Import CSV
+            </button>
+            <input ref={fileRef} type="file" accept=".csv,text/csv" className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) handleFile(f);
+                e.target.value = "";
+              }} />
+          </div>
         </div>
 
         <div className="relative pt-6">
           {/* Bars */}
           <div className="flex items-end gap-3 h-48">
-            {co2Data.map((co2, i) => {
-              const co2H = (co2 / maxCo2) * 100;
-              const safH = (safData[i] / maxSaf) * 100;
+            {emissions.map((row, i) => {
+              const co2H = (row.co2 / maxCo2) * 100;
+              const safH = (row.saf / maxSaf) * 100;
               return (
-                <div key={i} className="flex-1 flex flex-col items-center gap-2">
+                <div key={`${row.month}-${i}`} className="flex-1 flex flex-col items-center gap-2 min-w-[20px]">
                   <div className="w-full flex items-end gap-1.5 h-44">
                     <div className="flex-1 rounded-t-md relative group transition-all"
                       style={{
                         height: `${co2H}%`,
-                        backgroundColor: i === co2Data.length - 1 ? "#34d399" : "rgba(52,211,153,0.4)",
+                        backgroundColor: i === emissions.length - 1 ? "#34d399" : "rgba(52,211,153,0.4)",
                       }}>
-                      <span className="absolute -top-5 left-1/2 -translate-x-1/2 font-mono text-[9px] opacity-0 group-hover:opacity-100 transition-opacity"
+                      <span className="absolute -top-5 left-1/2 -translate-x-1/2 font-mono text-[9px] opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap"
                         style={{ color: "#34d399" }}>
-                        {co2}
+                        {row.co2}
                       </span>
                     </div>
                     <div className="flex-1 rounded-t-md relative group transition-all"
                       style={{
                         height: `${safH}%`,
-                        backgroundColor: i === safData.length - 1 ? "#22d3ee" : "rgba(34,211,238,0.4)",
+                        backgroundColor: i === emissions.length - 1 ? "#22d3ee" : "rgba(34,211,238,0.4)",
                       }}>
-                      <span className="absolute -top-5 left-1/2 -translate-x-1/2 font-mono text-[9px] opacity-0 group-hover:opacity-100 transition-opacity"
+                      <span className="absolute -top-5 left-1/2 -translate-x-1/2 font-mono text-[9px] opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap"
                         style={{ color: "#22d3ee" }}>
-                        {safData[i]}
+                        {row.saf}
                       </span>
                     </div>
                   </div>
                   <span className="font-mono text-[10px]"
                     style={{ color: "var(--text-muted)" }}>
-                    {months[i]}
+                    {row.month}
                   </span>
                 </div>
               );

@@ -77,12 +77,16 @@ const activityLog = [
 export function RequirementDrawer({
   req,
   onClose,
+  onUpdate,
+  onDelete,
   accent,
   accentSoft,
   accentBorder,
 }: {
   req: DrawerRequirement | null;
   onClose: () => void;
+  onUpdate?: (r: DrawerRequirement) => void;
+  onDelete?: (id: string) => void;
   accent: string;
   accentSoft: string;
   accentBorder: string;
@@ -222,11 +226,23 @@ export function RequirementDrawer({
             </div>
 
             <div className="mt-5 space-y-1.5">
-              {evidenceList.map((item, i) => {
+              {evidenceList.slice(0, req.required).map((item, i) => {
                 const done = i < req.evidence;
+                const canToggle = onUpdate && (done && i === req.evidence - 1 || !done && i === req.evidence);
                 return (
-                  <div key={item} className="flex items-center gap-3 py-1.5">
-                    <div className="w-4 h-4 rounded flex items-center justify-center flex-shrink-0"
+                  <button key={item}
+                    onClick={() => {
+                      if (!onUpdate) return;
+                      const newEvidence = done ? req.evidence - 1 : req.evidence + 1;
+                      const newStatus: DrawerRequirement["status"] = newEvidence === req.required ? "compliant" : "in-progress";
+                      onUpdate({ ...req, evidence: newEvidence, status: newStatus });
+                    }}
+                    disabled={!canToggle}
+                    className="flex items-center gap-3 py-1.5 w-full text-left transition-colors rounded -mx-2 px-2"
+                    style={{
+                      cursor: canToggle ? "pointer" : "default",
+                    }}>
+                    <div className="w-4 h-4 rounded flex items-center justify-center flex-shrink-0 transition-colors"
                       style={{
                         backgroundColor: done ? "#34d39920" : "var(--bg-secondary)",
                         border: `1px solid ${done ? "#34d399" : "var(--border)"}`,
@@ -245,13 +261,13 @@ export function RequirementDrawer({
                       }}>
                       {item}
                     </span>
-                    {!done && i === req.evidence && (
+                    {canToggle && (
                       <span className="font-mono text-[10px] tracking-widest uppercase"
                         style={{ color: accent }}>
-                        Next →
+                        {done ? "Undo" : "Next →"}
                       </span>
                     )}
-                  </div>
+                  </button>
                 );
               })}
             </div>
@@ -323,21 +339,47 @@ export function RequirementDrawer({
         {/* Footer */}
         <footer className="px-6 py-4 border-t flex items-center justify-between gap-3"
           style={{ borderColor: "var(--border)", backgroundColor: "var(--bg-secondary)" }}>
-          <button className="btn btn-ghost text-sm">
-            Comment
-          </button>
-          <div className="flex items-center gap-2">
-            <button className="btn btn-ghost text-sm">
-              Reassign
-            </button>
-            <button className="btn"
+          {onDelete ? (
+            <button onClick={() => {
+              if (confirm(`Delete ${req.id}? This cannot be undone.`)) {
+                onDelete(req.id);
+              }
+            }}
+              className="btn"
               style={{
-                color: "white",
-                background: `linear-gradient(135deg, ${accent}, #0284c7)`,
-                border: `1px solid ${accentBorder}`,
+                color: "#f87171",
+                border: "1px solid rgba(248,113,113,0.2)",
+                backgroundColor: "rgba(248,113,113,0.05)",
               }}>
-              Add evidence
+              Delete
             </button>
+          ) : <span />}
+          <div className="flex items-center gap-2">
+            {onUpdate && req.evidence < req.required && (
+              <button onClick={() => {
+                const newEvidence = req.evidence + 1;
+                const newStatus: DrawerRequirement["status"] = newEvidence === req.required ? "compliant" : "in-progress";
+                onUpdate({ ...req, evidence: newEvidence, status: newStatus });
+              }}
+                className="btn"
+                style={{
+                  color: "white",
+                  background: `linear-gradient(135deg, ${accent}, #0284c7)`,
+                  border: `1px solid ${accentBorder}`,
+                }}>
+                + Add evidence ({req.evidence + 1}/{req.required})
+              </button>
+            )}
+            {onUpdate && req.evidence === req.required && (
+              <span className="font-mono text-xs px-3 py-1.5 rounded"
+                style={{
+                  color: "#34d399",
+                  backgroundColor: "rgba(52,211,153,0.1)",
+                  border: "1px solid rgba(52,211,153,0.2)",
+                }}>
+                ✓ Fully compliant
+              </span>
+            )}
           </div>
         </footer>
       </aside>

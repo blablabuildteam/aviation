@@ -5,6 +5,8 @@ import { ToolNav } from "@/components/ToolNav";
 import { Backdrop } from "@/components/Backdrop";
 import { RequirementDrawer } from "@/components/RequirementDrawer";
 import { getTool } from "@/lib/tools";
+import { useLocalStorage } from "@/hooks/useLocalStorage";
+import { useToast } from "@/components/Toast";
 
 const tool = getTool("certify");
 
@@ -77,8 +79,36 @@ export default function CertifyPage() {
   const [tab, setTab] = useState<"workspace" | "chat" | "upload">("workspace");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<Status | "all">("all");
-  const [requirements] = useState(initialRequirements);
+  const [requirements, setRequirements] = useLocalStorage<Requirement[]>(
+    "certify-requirements-v1",
+    initialRequirements,
+  );
   const [drawerReq, setDrawerReq] = useState<Requirement | null>(null);
+  const [addOpen, setAddOpen] = useState(false);
+  const { toast } = useToast();
+
+  // Keep drawer in sync with latest requirements
+  useEffect(() => {
+    if (!drawerReq) return;
+    const latest = requirements.find((r) => r.id === drawerReq.id);
+    if (latest && latest !== drawerReq) setDrawerReq(latest);
+  }, [requirements, drawerReq]);
+
+  function updateRequirement(updated: Requirement) {
+    setRequirements((rs) => rs.map((r) => (r.id === updated.id ? updated : r)));
+  }
+
+  function deleteRequirement(id: string) {
+    setRequirements((rs) => rs.filter((r) => r.id !== id));
+    setDrawerReq(null);
+    toast("Requirement deleted", { type: "success", description: id });
+  }
+
+  function addRequirement(req: Requirement) {
+    setRequirements((rs) => [req, ...rs]);
+    setAddOpen(false);
+    toast("Requirement added", { type: "success", description: `${req.id} · ${req.title}` });
+  }
 
   const filtered = useMemo(() => {
     return requirements.filter((r) => {
@@ -123,8 +153,22 @@ export default function CertifyPage() {
             </p>
           </div>
           <div className="hidden md:flex items-center gap-2">
-            <button className="btn btn-ghost">Export PDF</button>
-            <button className="btn"
+            <button onClick={() => {
+              const csv = [
+                ["ID", "Title", "Category", "Status", "Priority", "Owner", "Due", "Evidence", "Required"].join(","),
+                ...requirements.map(r => [r.id, `"${r.title}"`, r.category, r.status, r.priority, r.owner, r.due, r.evidence, r.required].join(",")),
+              ].join("\n");
+              const blob = new Blob([csv], { type: "text/csv" });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement("a");
+              a.href = url;
+              a.download = `requirements-${new Date().toISOString().slice(0,10)}.csv`;
+              a.click();
+              URL.revokeObjectURL(url);
+              toast("Exported", { type: "success", description: `${requirements.length} requirements to CSV` });
+            }}
+              className="btn btn-ghost">Export CSV</button>
+            <button onClick={() => setAddOpen(true)} className="btn"
               style={{
                 color: "white",
                 background: "linear-gradient(135deg, var(--accent-blue), #0284c7)",
@@ -178,11 +222,157 @@ export default function CertifyPage() {
       <RequirementDrawer
         req={drawerReq}
         onClose={() => setDrawerReq(null)}
+        onUpdate={updateRequirement}
+        onDelete={deleteRequirement}
         accent={tool.accent}
         accentSoft={tool.accentSoft}
         accentBorder={tool.accentBorder}
       />
+
+      {addOpen && (
+        <AddRequirementModal
+          onClose={() => setAddOpen(false)}
+          onCreate={addRequirement}
+        />
+      )}
     </main>
+  );
+}
+
+/* ============== Add Requirement Modal ============== */
+
+function AddRequirementModal({ onClose, onCreate }: {
+  onClose: () => void;
+  onCreate: (r: Requirement) => void;
+}) {
+  const [id, setId] = useState("");
+  const [title, setTitle] = useState("");
+  const [category, setCategory] = useState("Systems");
+  const [priority, setPriority] = useState<Priority>("medium");
+  const [owner, setOwner] = useState("");
+  const [due, setDue] = useState(new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10));
+  const [required, setRequired] = useState(8);
+
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose();
+    }
+    document.addEventListener("keydown", key);
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", key);
+      document.body.style.overflow = "";
+    };
+  }, [onClose]);
+
+  function submit() {
+    if (!id.trim() || !title.trim() || !owner.trim()) return;
+    onCreate({
+      id: id.trim(),
+      title: title.trim(),
+      category,
+      status: "in-progress",
+      priority,
+      owner: owner.trim(),
+      due,
+      evidence: 0,
+      required,
+    });
+  }
+
+  const valid = id.trim() && title.trim() && owner.trim();
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center px-4 animate-fade-in"
+      onClick={onClose}
+      style={{ backgroundColor: "rgba(5,9,18,0.6)", backdropFilter: "blur(4px)", animationDuration: "0.2s" }}>
+      <div onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-lg rounded-xl border overflow-hidden animate-fade-up"
+        style={{
+          backgroundColor: "var(--bg-card)",
+          borderColor: "var(--border-bright)",
+          boxShadow: "0 32px 60px -16px rgba(0,0,0,0.6)",
+          animationDuration: "0.25s",
+        }}>
+        <div className="h-1" style={{ backgroundColor: tool.accent }} />
+        <div className="px-6 py-5 border-b flex items-center justify-between"
+          style={{ borderColor: "var(--border)" }}>
+          <h3 className="font-display text-lg font-bold" style={{ color: "var(--text-primary)" }}>
+            New requirement
+          </h3>
+          <button onClick={onClose}
+            className="w-7 h-7 rounded-lg flex items-center justify-center"
+            style={{ border: "1px solid var(--border)", color: "var(--text-muted)" }}>
+            <svg width="11" height="11" viewBox="0 0 11 11" fill="none">
+              <path d="M2 2L9 9M9 2L2 9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+            </svg>
+          </button>
+        </div>
+
+        <div className="px-6 py-5 space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="label block mb-1.5">Requirement ID</label>
+              <input value={id} onChange={(e) => setId(e.target.value)}
+                placeholder="CS-25.1xxx" className="input" />
+            </div>
+            <div>
+              <label className="label block mb-1.5">Category</label>
+              <select value={category} onChange={(e) => setCategory(e.target.value)} className="input">
+                {["Systems", "Propulsion", "Structures", "Avionics", "Maintenance", "Cabin", "Software"].map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <div>
+            <label className="label block mb-1.5">Title</label>
+            <input value={title} onChange={(e) => setTitle(e.target.value)}
+              placeholder="Description of the requirement..." className="input" />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="label block mb-1.5">Owner</label>
+              <input value={owner} onChange={(e) => setOwner(e.target.value)}
+                placeholder="Name of responsible person" className="input" />
+            </div>
+            <div>
+              <label className="label block mb-1.5">Priority</label>
+              <select value={priority} onChange={(e) => setPriority(e.target.value as Priority)} className="input">
+                <option value="medium">Medium</option>
+                <option value="high">High</option>
+                <option value="critical">Critical</option>
+              </select>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="label block mb-1.5">Due date</label>
+              <input type="date" value={due} onChange={(e) => setDue(e.target.value)} className="input" />
+            </div>
+            <div>
+              <label className="label block mb-1.5">Evidence items required</label>
+              <input type="number" min={1} max={50} value={required}
+                onChange={(e) => setRequired(Number(e.target.value))} className="input" />
+            </div>
+          </div>
+        </div>
+
+        <div className="px-6 py-4 border-t flex justify-end gap-2"
+          style={{ borderColor: "var(--border)", backgroundColor: "var(--bg-secondary)" }}>
+          <button onClick={onClose} className="btn btn-ghost">Cancel</button>
+          <button onClick={submit} disabled={!valid} className="btn"
+            style={{
+              color: "white",
+              background: valid ? `linear-gradient(135deg, ${tool.accent}, #0284c7)` : "var(--bg-secondary)",
+              border: `1px solid ${valid ? tool.accentBorder : "var(--border)"}`,
+              opacity: valid ? 1 : 0.5,
+            }}>
+            Create requirement
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -365,24 +555,65 @@ function ChatTab() {
   ]);
   const [input, setInput] = useState("");
   const [thinking, setThinking] = useState(false);
+  const [streaming, setStreaming] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
-  }, [messages, thinking]);
+  }, [messages, thinking, streaming]);
 
-  function send(query: string) {
-    if (!query.trim() || thinking) return;
-    setMessages((m) => [...m, { role: "user", text: query, ts: Date.now() }]);
+  async function send(query: string) {
+    if (!query.trim() || thinking || streaming) return;
+    const userMsg: ChatMsg = { role: "user", text: query, ts: Date.now() };
+    const newHistory = [...messages, userMsg];
+    setMessages(newHistory);
     setInput("");
     setThinking(true);
-    setTimeout(() => {
+
+    try {
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          messages: newHistory.map((m) => ({
+            role: m.role,
+            content: m.text,
+          })),
+        }),
+      });
+
+      if (!res.ok || !res.body) throw new Error("No response body");
+
+      setThinking(false);
+      setStreaming(true);
+      setMessages((m) => [...m, { role: "assistant", text: "", ts: Date.now() }]);
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let acc = "";
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        acc += decoder.decode(value, { stream: true });
+        setMessages((m) => {
+          const copy = [...m];
+          copy[copy.length - 1] = { ...copy[copy.length - 1], text: acc };
+          return copy;
+        });
+      }
+      setStreaming(false);
+    } catch (err) {
+      setThinking(false);
+      setStreaming(false);
       setMessages((m) => [
         ...m,
-        { role: "assistant", text: getResponse(query), ts: Date.now() },
+        {
+          role: "assistant",
+          text: "Sorry, ik kon de AI niet bereiken. Fallback antwoord:\n\n" + getResponse(query),
+          ts: Date.now(),
+        },
       ]);
-      setThinking(false);
-    }, 1200 + Math.random() * 600);
+    }
   }
 
   return (
@@ -478,24 +709,30 @@ function ChatTab() {
             onKeyDown={(e) => e.key === "Enter" && send(input)}
             placeholder='Ask anything — "What documents are missing for CS-E.810?"'
             className="input"
-            disabled={thinking}
+            disabled={thinking || streaming}
           />
           <button onClick={() => send(input)}
-            disabled={thinking || !input.trim()}
+            disabled={thinking || streaming || !input.trim()}
             className="btn"
             style={{
               color: "white",
-              background: thinking || !input.trim()
+              background: thinking || streaming || !input.trim()
                 ? "var(--bg-secondary)"
                 : `linear-gradient(135deg, ${tool.accent}, #0284c7)`,
-              border: `1px solid ${thinking || !input.trim() ? "var(--border)" : tool.accentBorder}`,
-              opacity: thinking || !input.trim() ? 0.5 : 1,
+              border: `1px solid ${thinking || streaming || !input.trim() ? "var(--border)" : tool.accentBorder}`,
+              opacity: thinking || streaming || !input.trim() ? 0.5 : 1,
             }}>
             Send
             <svg width="13" height="13" viewBox="0 0 13 13" fill="none">
               <path d="M2 6.5H11M7.5 3L11 6.5L7.5 10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </button>
+        </div>
+        <div className="font-mono text-[10px] mt-2 flex items-center gap-2"
+          style={{ color: "var(--text-muted)" }}>
+          <span className="w-1 h-1 rounded-full"
+            style={{ backgroundColor: streaming ? tool.accent : "var(--text-muted)" }} />
+          {streaming ? "Streaming response..." : "Powered by OpenAI gpt-4o-mini · falls back to local knowledge"}
         </div>
       </div>
     </div>
