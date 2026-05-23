@@ -68,48 +68,50 @@ export default function SustainabilityPage() {
       <Backdrop />
       <ToolNav tool={tool} />
 
-      <div className="max-w-7xl mx-auto px-6 py-10">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
         {/* Header */}
-        <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
-          <div>
+        <div className="mb-6 sm:mb-10 flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
+          <div className="min-w-0">
             <span className="label">Workspace · regional-airline-eu</span>
-            <h1 className="font-display text-4xl font-bold mt-2 mb-2"
+            <h1 className="font-display text-3xl sm:text-4xl font-bold mt-2 mb-2"
               style={{ color: "var(--text-primary)" }}>
               Sustainability Cockpit
             </h1>
-            <p className="text-base max-w-2xl"
+            <p className="text-sm sm:text-base max-w-2xl"
               style={{ color: "var(--text-secondary)" }}>
               Realtime emissions tracking, SAF management and automated CSRD,
               ESG and EU-taxonomy reporting for aviation organizations.
             </p>
           </div>
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-1 p-1 rounded-lg border"
+          <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
+            <div className="flex items-center gap-1 p-1 rounded-lg border overflow-x-auto"
               style={{ borderColor: "var(--border)", backgroundColor: "var(--bg-secondary)" }}>
               {(["month", "quarter", "ytd", "year"] as const).map((p) => (
                 <button key={p} onClick={() => setPeriod(p)}
-                  className="px-2.5 py-1 rounded font-mono text-[10px] tracking-widest uppercase transition-colors"
+                  className="px-2.5 py-1 rounded font-mono text-[10px] tracking-widest uppercase transition-colors flex-shrink-0"
                   style={{
                     color: period === p ? "var(--text-primary)" : "var(--text-muted)",
                     backgroundColor: period === p ? "var(--bg-elevated)" : "transparent",
+                    minHeight: 32,
                   }}>
                   {p === "ytd" ? "YTD" : p}
                 </button>
               ))}
             </div>
-            <button className="btn"
+            <button className="btn flex-shrink-0"
               style={{
                 color: "white",
                 background: "linear-gradient(135deg, #10b981, #059669)",
                 border: "1px solid rgba(16,185,129,0.3)",
               }}>
-              Generate report
+              <span className="hidden sm:inline">Generate report</span>
+              <span className="sm:hidden">Report</span>
             </button>
           </div>
         </div>
 
         {/* KPI row */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-10">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 mb-6 sm:mb-10">
           <KpiCard label="CO₂ this month (t)" value={lastCO2.toLocaleString()}
             change={`${co2Change}%`} hint="vs prev month" positive={false} />
           <KpiCard label="SAF volume YTD (t)" value={totalSAF.toLocaleString()}
@@ -121,19 +123,19 @@ export default function SustainabilityPage() {
         </div>
 
         {/* Tabs */}
-        <div className="flex gap-1 mb-6 border-b items-end overflow-x-auto"
+        <div className="flex gap-1 mb-6 border-b items-end overflow-x-auto -mx-4 sm:mx-0 px-4 sm:px-0"
           style={{ borderColor: "var(--border)" }}>
           {(["dashboard", "saf", "mandate", "reports", "integrations"] as const).map((t) => (
             <button key={t} onClick={() => setTab(t)}
-              className="px-5 py-3 font-mono text-[11px] tracking-[0.18em] uppercase transition-colors whitespace-nowrap"
+              className="px-3 sm:px-5 py-3 font-mono text-[11px] tracking-[0.18em] uppercase transition-colors whitespace-nowrap flex-shrink-0"
               style={{
                 color: tab === t ? tool.accent : "var(--text-muted)",
                 borderBottom: `2px solid ${tab === t ? tool.accent : "transparent"}`,
                 marginBottom: "-1px",
               }}>
               {t === "dashboard" ? "Emissions" :
-                t === "saf" ? "SAF Tracking" :
-                t === "mandate" ? "ReFuelEU Mandate" :
+                t === "saf" ? "SAF" :
+                t === "mandate" ? "ReFuelEU" :
                 t === "reports" ? "Reports" : "Integrations"}
             </button>
           ))}
@@ -259,8 +261,8 @@ function EmissionsTab({ emissions, setEmissions, onImported, onError }: {
   return (
     <div className="grid lg:grid-cols-3 gap-5">
       {/* Combined chart */}
-      <div className="lg:col-span-2 card p-6">
-        <div className="flex items-start justify-between mb-6 flex-wrap gap-3">
+      <div className="lg:col-span-2 card p-4 sm:p-6">
+        <div className="flex flex-col sm:flex-row items-start sm:justify-between mb-6 gap-3">
           <div>
             <span className="label">CO₂ vs SAF — {emissions.length} periods</span>
             <div className="flex items-center gap-4 mt-2">
@@ -268,14 +270,14 @@ function EmissionsTab({ emissions, setEmissions, onImported, onError }: {
               <LegendDot color="#22d3ee" label="SAF volume (tonnes)" />
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 self-stretch sm:self-auto">
             <button onClick={downloadTemplate}
-              className="font-mono text-[10px] tracking-widest uppercase px-2.5 py-1.5 rounded border transition-colors"
+              className="font-mono text-[10px] tracking-widest uppercase px-2.5 py-2 rounded border transition-colors flex-1 sm:flex-initial"
               style={{ borderColor: "var(--border)", color: "var(--text-muted)" }}>
               Template
             </button>
             <button onClick={() => fileRef.current?.click()}
-              className="font-mono text-[10px] tracking-widest uppercase px-2.5 py-1.5 rounded border transition-colors"
+              className="font-mono text-[10px] tracking-widest uppercase px-2.5 py-2 rounded border transition-colors flex-1 sm:flex-initial"
               style={{
                 borderColor: "rgba(52,211,153,0.3)",
                 backgroundColor: "rgba(52,211,153,0.08)",
@@ -435,12 +437,12 @@ function SafTab() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="relative flex-1 min-w-[260px]">
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+        <div className="relative flex-1 min-w-0">
           <input value={search} onChange={(e) => setSearch(e.target.value)}
             placeholder="Search SAF suppliers..." className="input" />
         </div>
-        <button className="btn btn-ghost">+ Add supplier</button>
+        <button className="btn btn-ghost justify-center flex-shrink-0">+ Add supplier</button>
       </div>
 
       <div className="card overflow-hidden">

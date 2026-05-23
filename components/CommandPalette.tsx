@@ -201,7 +201,7 @@ export function CommandPalette() {
   let flatIdx = -1;
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-start justify-center px-4 pt-[12vh] animate-fade-in"
+    <div className="fixed inset-0 z-[200] flex items-start justify-center px-3 sm:px-4 pt-[8vh] sm:pt-[12vh] animate-fade-in"
       style={{ animationDuration: "0.15s" }}
       onClick={() => setOpen(false)}>
       <div
@@ -212,8 +212,9 @@ export function CommandPalette() {
 
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-xl rounded-2xl border overflow-hidden animate-fade-up"
+        className="relative w-full max-w-xl rounded-2xl border overflow-hidden animate-fade-up flex flex-col"
         style={{
+          maxHeight: "calc(100vh - 8vh - 1rem)",
           backgroundColor: "var(--bg-card)",
           borderColor: "var(--border-bright)",
           boxShadow: "0 32px 80px -24px rgba(0,0,0,0.7)",
@@ -247,7 +248,7 @@ export function CommandPalette() {
         </div>
 
         {/* Results */}
-        <div className="max-h-[400px] overflow-y-auto">
+        <div className="flex-1 overflow-y-auto">
           {grouped.length === 0 ? (
             <div className="px-5 py-12 text-center"
               style={{ color: "var(--text-muted)" }}>

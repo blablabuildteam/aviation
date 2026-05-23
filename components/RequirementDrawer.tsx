@@ -144,7 +144,7 @@ export function RequirementDrawer({
         <div className="h-1" style={{ backgroundColor: accent }} />
 
         {/* Header */}
-        <header className="px-6 py-5 border-b flex items-start justify-between gap-4"
+        <header className="px-4 sm:px-6 py-4 sm:py-5 border-b flex items-start justify-between gap-4"
           style={{ borderColor: "var(--border)" }}>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 mb-2">
@@ -337,7 +337,7 @@ export function RequirementDrawer({
         </div>
 
         {/* Footer */}
-        <footer className="px-6 py-4 border-t flex items-center justify-between gap-3"
+        <footer className="px-4 sm:px-6 py-3 sm:py-4 border-t flex flex-col-reverse sm:flex-row items-stretch sm:items-center sm:justify-between gap-2 sm:gap-3"
           style={{ borderColor: "var(--border)", backgroundColor: "var(--bg-secondary)" }}>
           {onDelete ? (
             <button onClick={() => {
@@ -345,7 +345,7 @@ export function RequirementDrawer({
                 onDelete(req.id);
               }
             }}
-              className="btn"
+              className="btn justify-center"
               style={{
                 color: "#f87171",
                 border: "1px solid rgba(248,113,113,0.2)",
@@ -361,7 +361,7 @@ export function RequirementDrawer({
                 const newStatus: DrawerRequirement["status"] = newEvidence === req.required ? "compliant" : "in-progress";
                 onUpdate({ ...req, evidence: newEvidence, status: newStatus });
               }}
-                className="btn"
+                className="btn flex-1 sm:flex-initial justify-center"
                 style={{
                   color: "white",
                   background: `linear-gradient(135deg, ${accent}, #0284c7)`,
@@ -371,7 +371,7 @@ export function RequirementDrawer({
               </button>
             )}
             {onUpdate && req.evidence === req.required && (
-              <span className="font-mono text-xs px-3 py-1.5 rounded"
+              <span className="font-mono text-xs px-3 py-2 rounded flex-1 sm:flex-initial text-center"
                 style={{
                   color: "#34d399",
                   backgroundColor: "rgba(52,211,153,0.1)",

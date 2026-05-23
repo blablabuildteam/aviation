@@ -137,22 +137,22 @@ export default function CertifyPage() {
       <Backdrop />
       <ToolNav tool={tool} />
 
-      <div className="max-w-7xl mx-auto px-6 py-10">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
         {/* Header */}
-        <div className="mb-10 flex items-end justify-between">
-          <div>
+        <div className="mb-6 sm:mb-10 flex flex-col md:flex-row md:items-end md:justify-between gap-4">
+          <div className="min-w-0">
             <span className="label">Workspace · electric-aircraft-program</span>
-            <h1 className="font-display text-4xl font-bold mt-2 mb-2"
+            <h1 className="font-display text-3xl sm:text-4xl font-bold mt-2 mb-2"
               style={{ color: "var(--text-primary)" }}>
               Certification Workspace
             </h1>
-            <p className="text-base max-w-2xl"
+            <p className="text-sm sm:text-base max-w-2xl"
               style={{ color: "var(--text-secondary)" }}>
               Track requirements, detect gaps and chat with the AI assistant
               about EASA, FAA and national aviation authorities.
             </p>
           </div>
-          <div className="hidden md:flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-shrink-0">
             <button onClick={() => {
               const csv = [
                 ["ID", "Title", "Category", "Status", "Priority", "Owner", "Due", "Evidence", "Required"].join(","),
@@ -167,20 +167,25 @@ export default function CertifyPage() {
               URL.revokeObjectURL(url);
               toast("Exported", { type: "success", description: `${requirements.length} requirements to CSV` });
             }}
-              className="btn btn-ghost">Export CSV</button>
-            <button onClick={() => setAddOpen(true)} className="btn"
+              className="btn btn-ghost flex-1 md:flex-initial justify-center">
+              <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
+                <path d="M7 2V10M3 6L7 10L11 6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              <span>Export</span>
+            </button>
+            <button onClick={() => setAddOpen(true)} className="btn flex-1 md:flex-initial justify-center"
               style={{
                 color: "white",
                 background: "linear-gradient(135deg, var(--accent-blue), #0284c7)",
                 border: "1px solid rgba(56,189,248,0.3)",
               }}>
-              + New requirement
+              + New <span className="hidden sm:inline">requirement</span>
             </button>
           </div>
         </div>
 
         {/* Stats */}
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-10">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-3 mb-6 sm:mb-10">
           <StatCard label="Total" value={stats.total} hint="requirements" />
           <StatCard label="Compliant" value={stats.compliant} color="#34d399" hint={`${Math.round((stats.compliant/stats.total)*100)}%`} />
           <StatCard label="Gaps" value={stats.gaps} color="#f87171" hint="active" />
@@ -189,17 +194,17 @@ export default function CertifyPage() {
         </div>
 
         {/* Tabs */}
-        <div className="flex gap-1 mb-6 border-b items-end"
+        <div className="flex gap-1 mb-6 border-b items-end overflow-x-auto -mx-4 sm:mx-0 px-4 sm:px-0"
           style={{ borderColor: "var(--border)" }}>
           {(["workspace", "chat", "upload"] as const).map((t) => (
             <button key={t} onClick={() => setTab(t)}
-              className="px-5 py-3 font-mono text-[11px] tracking-[0.18em] uppercase transition-colors"
+              className="px-3 sm:px-5 py-3 font-mono text-[11px] tracking-[0.18em] uppercase transition-colors whitespace-nowrap flex-shrink-0"
               style={{
                 color: tab === t ? tool.accent : "var(--text-muted)",
                 borderBottom: `2px solid ${tab === t ? tool.accent : "transparent"}`,
                 marginBottom: "-1px",
               }}>
-              {t === "workspace" ? "Requirements tracker" : t === "chat" ? "AI Assistant" : "Document parser"}
+              {t === "workspace" ? "Requirements" : t === "chat" ? "AI Assistant" : "Documents"}
             </button>
           ))}
         </div>
@@ -283,34 +288,36 @@ function AddRequirementModal({ onClose, onCreate }: {
   const valid = id.trim() && title.trim() && owner.trim();
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center px-4 animate-fade-in"
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:px-4 animate-fade-in"
       onClick={onClose}
       style={{ backgroundColor: "rgba(5,9,18,0.6)", backdropFilter: "blur(4px)", animationDuration: "0.2s" }}>
       <div onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg rounded-xl border overflow-hidden animate-fade-up"
+        className="w-full max-w-lg rounded-t-2xl sm:rounded-xl border overflow-hidden animate-fade-up flex flex-col"
         style={{
           backgroundColor: "var(--bg-card)",
           borderColor: "var(--border-bright)",
           boxShadow: "0 32px 60px -16px rgba(0,0,0,0.6)",
           animationDuration: "0.25s",
+          maxHeight: "calc(100dvh - 1rem)",
         }}>
-        <div className="h-1" style={{ backgroundColor: tool.accent }} />
-        <div className="px-6 py-5 border-b flex items-center justify-between"
+        <div className="h-1 flex-shrink-0" style={{ backgroundColor: tool.accent }} />
+        <div className="px-5 sm:px-6 py-4 sm:py-5 border-b flex items-center justify-between flex-shrink-0"
           style={{ borderColor: "var(--border)" }}>
           <h3 className="font-display text-lg font-bold" style={{ color: "var(--text-primary)" }}>
             New requirement
           </h3>
           <button onClick={onClose}
-            className="w-7 h-7 rounded-lg flex items-center justify-center"
-            style={{ border: "1px solid var(--border)", color: "var(--text-muted)" }}>
-            <svg width="11" height="11" viewBox="0 0 11 11" fill="none">
+            className="w-9 h-9 rounded-lg flex items-center justify-center"
+            style={{ border: "1px solid var(--border)", color: "var(--text-muted)" }}
+            aria-label="Close">
+            <svg width="12" height="12" viewBox="0 0 11 11" fill="none">
               <path d="M2 2L9 9M9 2L2 9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
             </svg>
           </button>
         </div>
 
-        <div className="px-6 py-5 space-y-4">
-          <div className="grid grid-cols-2 gap-3">
+        <div className="px-5 sm:px-6 py-5 space-y-4 overflow-y-auto flex-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="label block mb-1.5">Requirement ID</label>
               <input value={id} onChange={(e) => setId(e.target.value)}
@@ -330,7 +337,7 @@ function AddRequirementModal({ onClose, onCreate }: {
             <input value={title} onChange={(e) => setTitle(e.target.value)}
               placeholder="Description of the requirement..." className="input" />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="label block mb-1.5">Owner</label>
               <input value={owner} onChange={(e) => setOwner(e.target.value)}
@@ -345,7 +352,7 @@ function AddRequirementModal({ onClose, onCreate }: {
               </select>
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="label block mb-1.5">Due date</label>
               <input type="date" value={due} onChange={(e) => setDue(e.target.value)} className="input" />
@@ -358,10 +365,10 @@ function AddRequirementModal({ onClose, onCreate }: {
           </div>
         </div>
 
-        <div className="px-6 py-4 border-t flex justify-end gap-2"
+        <div className="px-5 sm:px-6 py-3 sm:py-4 border-t flex flex-col-reverse sm:flex-row sm:justify-end gap-2 flex-shrink-0"
           style={{ borderColor: "var(--border)", backgroundColor: "var(--bg-secondary)" }}>
-          <button onClick={onClose} className="btn btn-ghost">Cancel</button>
-          <button onClick={submit} disabled={!valid} className="btn"
+          <button onClick={onClose} className="btn btn-ghost justify-center">Cancel</button>
+          <button onClick={submit} disabled={!valid} className="btn justify-center"
             style={{
               color: "white",
               background: valid ? `linear-gradient(135deg, ${tool.accent}, #0284c7)` : "var(--bg-secondary)",
@@ -414,10 +421,10 @@ function WorkspaceTab({ filtered, search, setSearch, statusFilter, setStatusFilt
 }) {
   return (
     <>
-      <div className="flex flex-wrap items-center gap-3 mb-5">
-        <div className="relative flex-1 min-w-[260px]">
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-5">
+        <div className="relative flex-1 min-w-0">
           <svg width="14" height="14" viewBox="0 0 14 14" fill="none"
-            className="absolute left-3.5 top-1/2 -translate-y-1/2"
+            className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
             style={{ color: "var(--text-muted)" }}>
             <circle cx="6" cy="6" r="4.5" stroke="currentColor" strokeWidth="1.5" />
             <path d="M9.5 9.5L12 12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
@@ -430,17 +437,18 @@ function WorkspaceTab({ filtered, search, setSearch, statusFilter, setStatusFilt
             className="input pl-10"
           />
         </div>
-        <div className="flex items-center gap-1 p-1 rounded-lg border"
+        <div className="flex items-center gap-1 p-1 rounded-lg border overflow-x-auto flex-shrink-0"
           style={{ borderColor: "var(--border)", backgroundColor: "var(--bg-secondary)" }}>
           {(["all", "compliant", "in-progress", "gap"] as const).map((s) => {
             const count = s === "all" ? allRequirements.length : allRequirements.filter(r => r.status === s).length;
             const isActive = statusFilter === s;
             return (
               <button key={s} onClick={() => setStatusFilter(s)}
-                className="px-3 py-1.5 rounded font-mono text-[10px] tracking-widest uppercase transition-colors"
+                className="px-2.5 sm:px-3 py-1.5 rounded font-mono text-[10px] tracking-widest uppercase transition-colors flex-shrink-0 whitespace-nowrap"
                 style={{
                   color: isActive ? "var(--text-primary)" : "var(--text-muted)",
                   backgroundColor: isActive ? "var(--bg-elevated)" : "transparent",
+                  minHeight: 36,
                 }}>
                 {s === "all" ? "All" : s === "in-progress" ? "Progress" : s} <span style={{ opacity: 0.6 }}>{count}</span>
               </button>

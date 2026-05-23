@@ -24,14 +24,14 @@ export default function HomePage() {
       {/* Top nav */}
       <nav className="border-b sticky top-0 z-30 backdrop-blur-xl"
         style={{ borderColor: "var(--border)", backgroundColor: "rgba(5,9,18,0.7)" }}>
-        <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-3">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <Logo />
             <span className="font-display text-base font-semibold tracking-tight"
               style={{ color: "var(--text-primary)" }}>
               AeroStack
             </span>
-            <span className="hidden md:inline-block label ml-2">Aviation Intelligence</span>
+            <span className="hidden lg:inline-block label ml-2">Aviation Intelligence</span>
           </div>
           <div className="hidden md:flex items-center gap-6">
             <a href="#tools" className="text-sm transition-colors"
@@ -41,8 +41,8 @@ export default function HomePage() {
             <a href="#contact" className="text-sm transition-colors"
               style={{ color: "var(--text-secondary)" }}>Contact</a>
           </div>
-          <div className="flex items-center gap-3">
-            <span className="hidden md:inline-block font-mono text-[10px] tracking-widest"
+          <div className="flex items-center gap-3 flex-shrink-0">
+            <span className="hidden lg:inline-block font-mono text-[10px] tracking-widest"
               style={{ color: "var(--text-muted)" }}>v0.1.0</span>
             <Link href="/certify" className="btn"
               style={{
@@ -51,7 +51,8 @@ export default function HomePage() {
                 border: "1px solid rgba(56,189,248,0.3)",
                 boxShadow: "0 6px 20px -8px rgba(56,189,248,0.5)",
               }}>
-              Open platform
+              <span className="hidden sm:inline">Open platform</span>
+              <span className="sm:hidden">Open</span>
               <Arrow />
             </Link>
           </div>
@@ -61,13 +62,14 @@ export default function HomePage() {
       {/* Live ticker */}
       <div className="border-b py-2 overflow-hidden"
         style={{ borderColor: "var(--border)", backgroundColor: "rgba(10,19,34,0.4)" }}>
-        <div className="max-w-7xl mx-auto px-6 flex items-center gap-6">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex items-center gap-3 sm:gap-6">
           <div className="flex items-center gap-2 flex-shrink-0">
             <span className="w-1.5 h-1.5 rounded-full animate-pulse-dot"
               style={{ backgroundColor: "var(--accent-green)" }} />
-            <span className="label" style={{ color: "var(--accent-green)" }}>Live regulatory feed</span>
+            <span className="label hidden sm:inline" style={{ color: "var(--accent-green)" }}>Live regulatory feed</span>
+            <span className="label sm:hidden" style={{ color: "var(--accent-green)" }}>Live</span>
           </div>
-          <div className="flex items-center gap-8 mask-fade-r overflow-x-auto whitespace-nowrap">
+          <div className="flex items-center gap-6 sm:gap-8 mask-fade-r overflow-x-auto whitespace-nowrap min-w-0 flex-1">
             {ticker.map((item, i) => (
               <div key={i} className="flex items-center gap-2 flex-shrink-0">
                 <span className="font-mono text-xs" style={{ color: "var(--text-muted)" }}>
@@ -84,9 +86,9 @@ export default function HomePage() {
 
       {/* Hero */}
       <section className="relative">
-        <div className="max-w-7xl mx-auto px-6 pt-20 pb-24 grid lg:grid-cols-12 gap-12">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-10 sm:pt-20 pb-12 sm:pb-24 grid lg:grid-cols-12 gap-12">
           <div className="lg:col-span-7 animate-fade-up">
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border mb-8"
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border mb-6 sm:mb-8"
               style={{ borderColor: "var(--border-bright)", backgroundColor: "var(--bg-secondary)" }}>
               <span className="w-1.5 h-1.5 rounded-full"
                 style={{ backgroundColor: "var(--accent-cyan)" }} />
@@ -96,7 +98,7 @@ export default function HomePage() {
               </span>
             </div>
 
-            <h1 className="font-display text-[44px] sm:text-[64px] md:text-[88px] font-extrabold leading-[0.92] mb-8"
+            <h1 className="font-display text-[40px] sm:text-[64px] md:text-[88px] font-extrabold leading-[0.95] sm:leading-[0.92] mb-6 sm:mb-8 break-words"
               style={{ color: "var(--text-primary)" }}>
               Software for the<br />
               <span style={{
@@ -109,15 +111,15 @@ export default function HomePage() {
               </span> of aviation.
             </h1>
 
-            <p className="text-lg max-w-xl mb-10"
+            <p className="text-base sm:text-lg max-w-xl mb-8 sm:mb-10"
               style={{ color: "var(--text-secondary)", lineHeight: 1.65 }}>
               Purpose-built tools for aerospace teams navigating certification,
               sustainability and electric infrastructure — designed for the
               decade where aviation transforms.
             </p>
 
-            <div className="flex flex-wrap gap-3">
-              <Link href="#tools" className="btn"
+            <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3">
+              <Link href="#tools" className="btn justify-center"
                 style={{
                   color: "white",
                   background: "linear-gradient(135deg, var(--accent-blue), #0284c7)",
@@ -126,20 +128,20 @@ export default function HomePage() {
                   fontSize: 14,
                   boxShadow: "0 8px 24px -10px rgba(56,189,248,0.5)",
                 }}>
-                Explore the three tools
+                <span>Explore the three tools</span>
                 <Arrow />
               </Link>
-              <Link href="/certify" className="btn btn-ghost"
+              <Link href="/certify" className="btn btn-ghost justify-center"
                 style={{ padding: "12px 22px", fontSize: 14 }}>
                 Try Certification Copilot
               </Link>
             </div>
 
-            <div className="grid grid-cols-3 gap-6 mt-16 pt-8 border-t"
+            <div className="grid grid-cols-3 gap-4 sm:gap-6 mt-12 sm:mt-16 pt-6 sm:pt-8 border-t"
               style={{ borderColor: "var(--border)" }}>
               {stats.map((s) => (
-                <div key={s.label}>
-                  <div className="font-display text-2xl font-bold mb-1"
+                <div key={s.label} className="min-w-0">
+                  <div className="font-display text-xl sm:text-2xl font-bold mb-1 truncate"
                     style={{ color: "var(--text-primary)" }}>
                     {s.value}
                   </div>
@@ -157,13 +159,13 @@ export default function HomePage() {
       </section>
 
       {/* Tools */}
-      <section id="tools" className="relative py-20 border-t"
+      <section id="tools" className="relative py-12 sm:py-20 border-t"
         style={{ borderColor: "var(--border)" }}>
-        <div className="max-w-7xl mx-auto px-6">
-          <div className="flex items-end justify-between mb-12">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
+          <div className="flex items-end justify-between mb-8 sm:mb-12">
             <div>
               <span className="label">Section — 02</span>
-              <h2 className="font-display text-4xl md:text-5xl font-bold mt-2"
+              <h2 className="font-display text-3xl sm:text-4xl md:text-5xl font-bold mt-2"
                 style={{ color: "var(--text-primary)" }}>
                 Three specialized tools.
               </h2>
@@ -174,12 +176,12 @@ export default function HomePage() {
             </span>
           </div>
 
-          <div className="grid md:grid-cols-3 gap-5">
+          <div className="grid md:grid-cols-3 gap-4 sm:gap-5">
             {tools.map((tool, i) => (
               <Link
                 key={tool.id}
                 href={tool.href}
-                className="card card-hover group block p-7 relative overflow-hidden animate-fade-up"
+                className="card card-hover group block p-5 sm:p-7 relative overflow-hidden animate-fade-up"
                 style={{ animationDelay: `${i * 0.08}s` }}
               >
                 {/* Accent stripe */}
@@ -249,12 +251,12 @@ export default function HomePage() {
       </section>
 
       {/* Why section */}
-      <section id="why" className="py-20 border-t" style={{ borderColor: "var(--border)" }}>
-        <div className="max-w-7xl mx-auto px-6">
-          <div className="grid md:grid-cols-2 gap-12 items-start">
+      <section id="why" className="py-12 sm:py-20 border-t" style={{ borderColor: "var(--border)" }}>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
+          <div className="grid md:grid-cols-2 gap-10 sm:gap-12 items-start">
             <div>
               <span className="label">Section — 03</span>
-              <h2 className="font-display text-4xl md:text-5xl font-bold mt-2 mb-6"
+              <h2 className="font-display text-3xl sm:text-4xl md:text-5xl font-bold mt-2 mb-6"
                 style={{ color: "var(--text-primary)" }}>
                 Why the same platform?
               </h2>
@@ -295,10 +297,10 @@ export default function HomePage() {
       </section>
 
       {/* Footer */}
-      <footer id="contact" className="border-t py-12"
+      <footer id="contact" className="border-t py-10 sm:py-12"
         style={{ borderColor: "var(--border)" }}>
-        <div className="max-w-7xl mx-auto px-6">
-          <div className="grid md:grid-cols-4 gap-10">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
+          <div className="grid sm:grid-cols-2 md:grid-cols-4 gap-8 sm:gap-10">
             <div className="md:col-span-2">
               <div className="flex items-center gap-3 mb-4">
                 <Logo />

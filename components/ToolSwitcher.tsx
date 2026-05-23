@@ -27,14 +27,15 @@ export function ToolSwitcher({ current }: { current: Tool }) {
     <div ref={ref} className="relative">
       <button
         onClick={() => setOpen((o) => !o)}
-        className="flex items-center gap-2 px-2.5 py-1.5 rounded-md transition-colors"
+        className="flex items-center gap-2 px-2 py-1.5 rounded-md transition-colors w-full min-w-0"
         style={{
           backgroundColor: open ? "var(--bg-elevated)" : "transparent",
           border: `1px solid ${open ? "var(--border-bright)" : "transparent"}`,
+          minHeight: 36,
         }}
       >
         <span
-          className="font-mono text-[10px] tracking-[0.2em] uppercase px-2 py-0.5 rounded border"
+          className="font-mono text-[10px] tracking-[0.2em] uppercase px-1.5 py-0.5 rounded border flex-shrink-0"
           style={{
             color: current.accent,
             borderColor: current.accentBorder,
@@ -44,13 +45,13 @@ export function ToolSwitcher({ current }: { current: Tool }) {
           T—{current.number}
         </span>
         <span
-          className="text-sm font-semibold tracking-tight hidden sm:inline"
+          className="text-sm font-semibold tracking-tight truncate flex-1 min-w-0 text-left"
           style={{ color: "var(--text-primary)" }}
         >
-          {current.name}
+          {current.shortName || current.name}
         </span>
         <svg width="10" height="10" viewBox="0 0 10 10" fill="none"
-          className="transition-transform"
+          className="transition-transform flex-shrink-0"
           style={{
             color: "var(--text-muted)",
             transform: open ? "rotate(180deg)" : "rotate(0deg)",
@@ -62,7 +63,7 @@ export function ToolSwitcher({ current }: { current: Tool }) {
 
       {open && (
         <div
-          className="absolute top-full left-0 mt-2 w-[360px] rounded-xl border shadow-2xl z-50 overflow-hidden animate-fade-up"
+          className="absolute top-full left-0 mt-2 w-[calc(100vw-1.5rem)] sm:w-[360px] max-w-[360px] rounded-xl border shadow-2xl z-50 overflow-hidden animate-fade-up"
           style={{
             backgroundColor: "var(--bg-card)",
             borderColor: "var(--border-bright)",

@@ -39,37 +39,41 @@ export default function EnergyPage() {
       <Backdrop />
       <ToolNav tool={tool} />
 
-      <div className="max-w-7xl mx-auto px-6 py-10">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
         {/* Header */}
-        <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
-          <div>
+        <div className="mb-6 sm:mb-10 flex flex-col md:flex-row md:items-end md:justify-between gap-4">
+          <div className="min-w-0">
             <span className="label">Workspace · regional-airport-eu</span>
-            <h1 className="font-display text-4xl font-bold mt-2 mb-2"
+            <h1 className="font-display text-3xl sm:text-4xl font-bold mt-2 mb-2"
               style={{ color: "var(--text-primary)" }}>
               Airport Energy Digital Twin
             </h1>
-            <p className="text-base max-w-2xl"
+            <p className="text-sm sm:text-base max-w-2xl"
               style={{ color: "var(--text-secondary)" }}>
               Simulate energy flows, model electric aircraft charging loads
               and plan infrastructure investments — for the electrified
               airport of tomorrow.
             </p>
           </div>
-          <div className="flex items-center gap-3">
-            <button className="btn btn-ghost">Export simulation</button>
-            <button className="btn"
+          <div className="flex items-center gap-2 flex-shrink-0">
+            <button className="btn btn-ghost flex-1 md:flex-initial justify-center">
+              <span className="hidden sm:inline">Export simulation</span>
+              <span className="sm:hidden">Export</span>
+            </button>
+            <button className="btn flex-1 md:flex-initial justify-center"
               style={{
                 color: "white",
                 background: "linear-gradient(135deg, #f59e0b, #d97706)",
                 border: "1px solid rgba(245,158,11,0.3)",
               }}>
-              Run scenario
+              <span className="hidden sm:inline">Run scenario</span>
+              <span className="sm:hidden">Run</span>
             </button>
           </div>
         </div>
 
         {/* KPI row */}
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-10">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-3 mb-6 sm:mb-10">
           <KpiCard label="Current load" value="15.5 MW" hint="real-time" color="#fbbf24" />
           <KpiCard label="Grid capacity" value="32.0 MW" hint="installed" />
           <KpiCard label="Grid stress" value="42%" hint="peak utilisation" color="#34d399" />
@@ -78,18 +82,18 @@ export default function EnergyPage() {
         </div>
 
         {/* Tabs */}
-        <div className="flex gap-1 mb-6 border-b items-end overflow-x-auto"
+        <div className="flex gap-1 mb-6 border-b items-end overflow-x-auto -mx-4 sm:mx-0 px-4 sm:px-0"
           style={{ borderColor: "var(--border)" }}>
           {(["dashboard", "simulator", "compare", "investments"] as const).map((t) => (
             <button key={t} onClick={() => setTab(t)}
-              className="px-5 py-3 font-mono text-[11px] tracking-[0.18em] uppercase transition-colors whitespace-nowrap flex items-center gap-2"
+              className="px-3 sm:px-5 py-3 font-mono text-[11px] tracking-[0.18em] uppercase transition-colors whitespace-nowrap flex items-center gap-2 flex-shrink-0"
               style={{
                 color: tab === t ? tool.accent : "var(--text-muted)",
                 borderBottom: `2px solid ${tab === t ? tool.accent : "transparent"}`,
                 marginBottom: "-1px",
               }}>
-              {t === "dashboard" ? "Energy Flow" :
-                t === "simulator" ? "Scenario Simulator" :
+              {t === "dashboard" ? "Flow" :
+                t === "simulator" ? "Simulator" :
                 t === "compare" ? "Compare" : "Investments"}
               {t === "compare" && savedScenarios.length > 0 && (
                 <span className="px-1.5 py-0.5 rounded font-mono text-[9px]"
@@ -457,14 +461,14 @@ function Simulator({ savedScenarios, onSave }: {
   return (
     <div className="space-y-5">
       {/* Preset selector */}
-      <div className="card p-5">
-        <div className="flex items-center justify-between mb-4">
+      <div className="card p-4 sm:p-5">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 mb-4">
           <span className="label">Scenario presets</span>
           <span className="font-mono text-[10px]" style={{ color: "var(--text-muted)" }}>
             Click to load — adjust sliders below
           </span>
         </div>
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
           {scenarioPresets.map((p) => {
             const isActive = activePreset === p.id;
             return (
@@ -510,7 +514,7 @@ function Simulator({ savedScenarios, onSave }: {
 
       <div className="grid lg:grid-cols-5 gap-5">
       {/* Inputs */}
-      <div className="lg:col-span-2 card p-6">
+      <div className="lg:col-span-2 card p-4 sm:p-6">
         <div className="flex items-center justify-between mb-5">
           <span className="label">Scenario inputs</span>
           <button onClick={() => {
@@ -625,19 +629,20 @@ function Simulator({ savedScenarios, onSave }: {
       </div>
 
       {saveOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center px-4 animate-fade-in"
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:px-4 animate-fade-in"
           onClick={() => setSaveOpen(false)}
           style={{ backgroundColor: "rgba(5,9,18,0.6)", backdropFilter: "blur(4px)", animationDuration: "0.2s" }}>
           <div onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-xl border overflow-hidden animate-fade-up"
+            className="w-full max-w-md rounded-t-2xl sm:rounded-xl border overflow-hidden animate-fade-up flex flex-col"
             style={{
               backgroundColor: "var(--bg-card)",
               borderColor: "var(--border-bright)",
               boxShadow: "0 32px 60px -16px rgba(0,0,0,0.6)",
               animationDuration: "0.2s",
+              maxHeight: "calc(100dvh - 1rem)",
             }}>
-            <div className="h-1" style={{ backgroundColor: tool.accent }} />
-            <div className="px-6 py-5 border-b" style={{ borderColor: "var(--border)" }}>
+            <div className="h-1 flex-shrink-0" style={{ backgroundColor: tool.accent }} />
+            <div className="px-5 sm:px-6 py-4 sm:py-5 border-b flex-shrink-0" style={{ borderColor: "var(--border)" }}>
               <h3 className="font-display text-lg font-bold" style={{ color: "var(--text-primary)" }}>
                 Save this scenario
               </h3>
@@ -645,7 +650,7 @@ function Simulator({ savedScenarios, onSave }: {
                 Saved scenarios appear in the Compare tab.
               </p>
             </div>
-            <div className="px-6 py-5">
+            <div className="px-5 sm:px-6 py-5 overflow-y-auto flex-1">
               <label className="label block mb-1.5">Scenario name</label>
               <input value={saveName} onChange={(e) => setSaveName(e.target.value)}
                 placeholder="e.g. 2030 conservative" className="input"
@@ -665,7 +670,7 @@ function Simulator({ savedScenarios, onSave }: {
                     setSaveOpen(false);
                   }
                 }} />
-              <div className="grid grid-cols-4 gap-2 mt-4 text-xs">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-4 text-xs">
                 {[
                   { l: "Aircraft", v: aircraft },
                   { l: "Solar MW", v: solar },
@@ -682,9 +687,9 @@ function Simulator({ savedScenarios, onSave }: {
                 ))}
               </div>
             </div>
-            <div className="px-6 py-4 border-t flex justify-end gap-2"
+            <div className="px-5 sm:px-6 py-3 sm:py-4 border-t flex flex-col-reverse sm:flex-row sm:justify-end gap-2 flex-shrink-0"
               style={{ borderColor: "var(--border)", backgroundColor: "var(--bg-secondary)" }}>
-              <button onClick={() => setSaveOpen(false)} className="btn btn-ghost">Cancel</button>
+              <button onClick={() => setSaveOpen(false)} className="btn btn-ghost justify-center">Cancel</button>
               <button onClick={() => {
                 onSave({
                   id: Math.random().toString(36).slice(2),
@@ -697,7 +702,7 @@ function Simulator({ savedScenarios, onSave }: {
                   co2Annual: sim.co2Annual,
                 });
                 setSaveOpen(false);
-              }} disabled={!saveName.trim()} className="btn"
+              }} disabled={!saveName.trim()} className="btn justify-center"
                 style={{
                   color: "white",
                   background: saveName.trim() ? `linear-gradient(135deg, ${tool.accent}, #d97706)` : "var(--bg-secondary)",
@@ -889,19 +894,23 @@ function Slider({ label, value, setValue, min, max, step, unit, description, col
           <div className="font-mono text-[10px]" style={{ color: "var(--text-muted)" }}>{unit}</div>
         </div>
       </div>
-      <div className="relative h-1.5 rounded-full"
-        style={{ backgroundColor: "var(--bg-secondary)" }}>
-        <div className="absolute h-full rounded-full"
-          style={{ width: `${pct}%`, backgroundColor: color }} />
+      <div className="relative h-7 flex items-center"
+        style={{ touchAction: "pan-y" }}>
+        <div className="absolute left-0 right-0 h-1.5 rounded-full"
+          style={{ backgroundColor: "var(--bg-secondary)" }}>
+          <div className="absolute h-full rounded-full"
+            style={{ width: `${pct}%`, backgroundColor: color }} />
+        </div>
         <input type="range" min={min} max={max} step={step} value={value}
           onChange={(e) => setValue(Number(e.target.value))}
-          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
-        <div className="absolute top-1/2 -translate-y-1/2 w-4 h-4 rounded-full pointer-events-none transition-all"
+          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+          style={{ touchAction: "pan-y" }} />
+        <div className="absolute top-1/2 -translate-y-1/2 w-5 h-5 rounded-full pointer-events-none transition-all"
           style={{
             left: `${pct}%`,
             transform: "translate(-50%, -50%)",
             backgroundColor: color,
-            boxShadow: `0 0 0 4px ${color}33, 0 2px 8px ${color}66`,
+            boxShadow: `0 0 0 5px ${color}33, 0 2px 10px ${color}66`,
           }} />
       </div>
       <div className="flex justify-between mt-1.5 font-mono text-[10px]"

@@ -35,7 +35,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ToastCtx.Provider value={{ toast }}>
       {children}
-      <div className="fixed bottom-6 right-6 z-[100] flex flex-col gap-2 pointer-events-none">
+      <div className="fixed bottom-4 sm:bottom-6 left-4 right-4 sm:left-auto sm:right-6 z-[100] flex flex-col gap-2 pointer-events-none items-stretch sm:items-end">
         {toasts.map((t) => (
           <ToastItem key={t.id} t={t} onClose={() => setToasts((arr) => arr.filter((x) => x.id !== t.id))} />
         ))}
@@ -55,7 +55,7 @@ function ToastItem({ t, onClose }: { t: Toast; onClose: () => void }) {
 
   return (
     <div
-      className="pointer-events-auto rounded-xl border shadow-2xl overflow-hidden min-w-[280px] max-w-[400px] transition-all"
+      className="pointer-events-auto rounded-xl border shadow-2xl overflow-hidden w-full sm:min-w-[280px] sm:max-w-[400px] transition-all"
       style={{
         backgroundColor: "var(--bg-card)",
         borderColor: "var(--border-bright)",
