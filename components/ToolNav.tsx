@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Tool } from "@/lib/tools";
+import { ToolSwitcher } from "./ToolSwitcher";
 
 export function ToolNav({ tool }: { tool: Tool }) {
   return (
@@ -7,57 +8,36 @@ export function ToolNav({ tool }: { tool: Tool }) {
       className="border-b sticky top-0 z-20 backdrop-blur-xl"
       style={{
         borderColor: "var(--border)",
-        backgroundColor: "rgba(6,11,20,0.78)",
+        backgroundColor: "rgba(5,9,18,0.78)",
       }}
     >
-      <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
-        <div className="flex items-center gap-5">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3 sm:gap-4 min-w-0">
           <Link
             href="/"
-            className="flex items-center gap-2.5 group"
+            className="flex items-center gap-2 group flex-shrink-0"
             style={{ color: "var(--text-secondary)" }}
           >
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 18 18"
-              fill="none"
-              className="group-hover:-translate-x-0.5 transition-transform"
-            >
-              <path
-                d="M11 4L6 9L11 14"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-            <span className="font-mono text-[11px] tracking-[0.18em] uppercase">
+            <div className="w-7 h-7 flex items-center justify-center rounded-lg"
+              style={{
+                background: "linear-gradient(135deg, rgba(56,189,248,0.15), rgba(34,211,238,0.05))",
+                border: "1px solid rgba(56,189,248,0.25)",
+              }}>
+              <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
+                <path d="M7 1L11.5 11H2.5L7 1Z" fill="#38bdf8" />
+                <path d="M7 5L9.5 11H4.5L7 5Z" fill="#0a1322" />
+              </svg>
+            </div>
+            <span className="font-mono text-[11px] tracking-[0.18em] uppercase hidden sm:inline">
               AeroStack
             </span>
           </Link>
-          <div className="w-px h-4" style={{ backgroundColor: "var(--border)" }} />
-          <div className="flex items-center gap-3">
-            <span
-              className="font-mono text-[10px] tracking-[0.2em] uppercase px-2 py-0.5 rounded border"
-              style={{
-                color: tool.accent,
-                borderColor: tool.accentBorder,
-                backgroundColor: tool.accentSoft,
-              }}
-            >
-              T—{tool.number}
-            </span>
-            <span
-              className="text-sm font-semibold tracking-tight"
-              style={{ color: "var(--text-primary)" }}
-            >
-              {tool.name}
-            </span>
-          </div>
+          <div className="w-px h-4 flex-shrink-0" style={{ backgroundColor: "var(--border)" }} />
+          <ToolSwitcher current={tool} />
         </div>
-        <div className="flex items-center gap-4">
-          <div className="hidden md:flex items-center gap-2">
+        <div className="flex items-center gap-3 flex-shrink-0">
+          <div className="hidden md:flex items-center gap-2 px-2.5 py-1 rounded border"
+            style={{ borderColor: "var(--border)" }}>
             <div
               className="w-1.5 h-1.5 rounded-full animate-pulse-dot"
               style={{ backgroundColor: tool.accent }}
@@ -69,16 +49,21 @@ export function ToolNav({ tool }: { tool: Tool }) {
               {tool.status}
             </span>
           </div>
-          <Link
-            href="/"
-            className="font-mono text-[10px] tracking-[0.2em] uppercase px-3 py-1.5 rounded border transition-colors"
+          <button
+            className="hidden md:flex items-center gap-2 px-2.5 py-1.5 rounded-md border transition-colors"
             style={{
               borderColor: "var(--border)",
-              color: "var(--text-secondary)",
-            }}
-          >
-            All tools →
-          </Link>
+              color: "var(--text-muted)",
+              backgroundColor: "var(--bg-secondary)",
+            }}>
+            <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
+              <circle cx="6" cy="6" r="4.5" stroke="currentColor" strokeWidth="1.4" />
+              <path d="M9.5 9.5L12 12" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+            </svg>
+            <span className="font-mono text-[10px] tracking-[0.2em] uppercase">Search</span>
+            <span className="font-mono text-[10px] px-1.5 py-0.5 rounded border"
+              style={{ borderColor: "var(--border)" }}>⌘K</span>
+          </button>
         </div>
       </div>
     </nav>

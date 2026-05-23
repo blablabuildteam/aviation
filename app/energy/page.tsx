@@ -308,12 +308,65 @@ function FlowNode({ label, value, unit, color, utilization, count }: {
 
 /* ============== Simulator (Live) ============== */
 
+type ScenarioPreset = {
+  id: string;
+  year: number;
+  label: string;
+  description: string;
+  aircraft: number;
+  chargers: number;
+  solar: number;
+  battery: number;
+  hydrogen: number;
+};
+
+const scenarioPresets: ScenarioPreset[] = [
+  {
+    id: "today",
+    year: 2026,
+    label: "Today",
+    description: "Current airport infrastructure baseline",
+    aircraft: 0, chargers: 8, solar: 3.2, battery: 8, hydrogen: 0,
+  },
+  {
+    id: "2027",
+    year: 2027,
+    label: "Early adoption",
+    description: "First electric regional aircraft deployed",
+    aircraft: 10, chargers: 20, solar: 6, battery: 24, hydrogen: 0,
+  },
+  {
+    id: "2030",
+    year: 2030,
+    label: "Scale up",
+    description: "Significant electric fleet, grid stress management",
+    aircraft: 25, chargers: 40, solar: 9, battery: 50, hydrogen: 1.5,
+  },
+  {
+    id: "2050",
+    year: 2050,
+    label: "Full transition",
+    description: "Net-zero airport with hydrogen production",
+    aircraft: 55, chargers: 80, solar: 18, battery: 100, hydrogen: 4,
+  },
+];
+
 function Simulator() {
+  const [activePreset, setActivePreset] = useState<string>("2027");
   const [aircraft, setAircraft] = useState(10);
   const [chargers, setChargers] = useState(20);
   const [solar, setSolar] = useState(6);
   const [battery, setBattery] = useState(24);
   const [hydrogen, setHydrogen] = useState(0);
+
+  function loadPreset(p: ScenarioPreset) {
+    setActivePreset(p.id);
+    setAircraft(p.aircraft);
+    setChargers(p.chargers);
+    setSolar(p.solar);
+    setBattery(p.battery);
+    setHydrogen(p.hydrogen);
+  }
 
   const sim = useMemo(() => {
     // Each aircraft needs ~1.2 MW peak charging
@@ -344,17 +397,71 @@ function Simulator() {
   const stressColor = sim.gridStress > 90 ? "#f87171" : sim.gridStress > 70 ? "#fbbf24" : "#34d399";
 
   return (
-    <div className="grid lg:grid-cols-5 gap-5">
+    <div className="space-y-5">
+      {/* Preset selector */}
+      <div className="card p-5">
+        <div className="flex items-center justify-between mb-4">
+          <span className="label">Scenario presets</span>
+          <span className="font-mono text-[10px]" style={{ color: "var(--text-muted)" }}>
+            Click to load — adjust sliders below
+          </span>
+        </div>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {scenarioPresets.map((p) => {
+            const isActive = activePreset === p.id;
+            return (
+              <button key={p.id} onClick={() => loadPreset(p)}
+                className="text-left p-4 rounded-lg border transition-all relative overflow-hidden"
+                style={{
+                  borderColor: isActive ? tool.accentBorder : "var(--border)",
+                  backgroundColor: isActive ? tool.accentSoft : "var(--bg-secondary)",
+                }}>
+                {isActive && (
+                  <div className="absolute top-0 right-0 px-1.5 py-0.5 font-mono text-[9px] tracking-widest uppercase rounded-bl"
+                    style={{
+                      color: tool.accent,
+                      backgroundColor: tool.accentBorder,
+                    }}>
+                    Active
+                  </div>
+                )}
+                <div className="font-mono text-[10px] tracking-widest uppercase mb-2"
+                  style={{ color: isActive ? tool.accent : "var(--text-muted)" }}>
+                  {p.year}
+                </div>
+                <div className="font-display text-lg font-bold mb-1"
+                  style={{ color: "var(--text-primary)" }}>
+                  {p.label}
+                </div>
+                <div className="text-xs mb-3"
+                  style={{ color: "var(--text-secondary)", lineHeight: 1.4 }}>
+                  {p.description}
+                </div>
+                <div className="grid grid-cols-2 gap-1.5 pt-3 border-t font-mono text-[10px]"
+                  style={{ borderColor: "var(--border)", color: "var(--text-muted)" }}>
+                  <span>{p.aircraft} aircraft</span>
+                  <span>{p.solar} MW solar</span>
+                  <span>{p.chargers} chargers</span>
+                  <span>{p.battery} MWh</span>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="grid lg:grid-cols-5 gap-5">
       {/* Inputs */}
       <div className="lg:col-span-2 card p-6">
         <div className="flex items-center justify-between mb-5">
           <span className="label">Scenario inputs</span>
           <button onClick={() => {
-            setAircraft(10); setChargers(20); setSolar(6); setBattery(24); setHydrogen(0);
+            const preset = scenarioPresets.find((p) => p.id === activePreset) || scenarioPresets[0];
+            loadPreset(preset);
           }}
             className="font-mono text-[10px] tracking-widest uppercase"
             style={{ color: "var(--text-muted)" }}>
-            Reset
+            Reset to preset
           </button>
         </div>
         <div className="space-y-6">
@@ -434,6 +541,7 @@ function Simulator() {
             </span>
           </div>
         </div>
+      </div>
       </div>
     </div>
   );
@@ -531,6 +639,7 @@ function Investments() {
           <span className="label">Investment plan — 2030 full electrification</span>
           <button className="btn btn-ghost">+ Add item</button>
         </div>
+        <div className="overflow-x-auto"><div className="min-w-[820px]">
         <div className="grid grid-cols-12 gap-2 px-5 py-3 border-b label"
           style={{ borderColor: "var(--border)", backgroundColor: "var(--bg-secondary)" }}>
           <div className="col-span-5">Item</div>
@@ -595,6 +704,7 @@ function Investments() {
           </div>
           <div className="col-span-1" />
         </div>
+        </div></div>
       </div>
 
       {/* Summary */}

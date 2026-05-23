@@ -96,7 +96,7 @@ export default function HomePage() {
               </span>
             </div>
 
-            <h1 className="font-display text-[64px] md:text-[88px] font-extrabold leading-[0.92] mb-8"
+            <h1 className="font-display text-[44px] sm:text-[64px] md:text-[88px] font-extrabold leading-[0.92] mb-8"
               style={{ color: "var(--text-primary)" }}>
               Software for the<br />
               <span style={{

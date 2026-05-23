@@ -35,7 +35,7 @@ const integrations = [
   { name: "Excel imports", type: "Manual", status: "available", lastSync: "—" },
 ];
 
-type Tab = "dashboard" | "saf" | "reports" | "integrations";
+type Tab = "dashboard" | "saf" | "mandate" | "reports" | "integrations";
 type Period = "ytd" | "month" | "quarter" | "year";
 
 export default function SustainabilityPage() {
@@ -110,7 +110,7 @@ export default function SustainabilityPage() {
         {/* Tabs */}
         <div className="flex gap-1 mb-6 border-b items-end overflow-x-auto"
           style={{ borderColor: "var(--border)" }}>
-          {(["dashboard", "saf", "reports", "integrations"] as const).map((t) => (
+          {(["dashboard", "saf", "mandate", "reports", "integrations"] as const).map((t) => (
             <button key={t} onClick={() => setTab(t)}
               className="px-5 py-3 font-mono text-[11px] tracking-[0.18em] uppercase transition-colors whitespace-nowrap"
               style={{
@@ -118,13 +118,17 @@ export default function SustainabilityPage() {
                 borderBottom: `2px solid ${tab === t ? tool.accent : "transparent"}`,
                 marginBottom: "-1px",
               }}>
-              {t === "dashboard" ? "Emissions" : t === "saf" ? "SAF Tracking" : t === "reports" ? "Reports" : "Integrations"}
+              {t === "dashboard" ? "Emissions" :
+                t === "saf" ? "SAF Tracking" :
+                t === "mandate" ? "ReFuelEU Mandate" :
+                t === "reports" ? "Reports" : "Integrations"}
             </button>
           ))}
         </div>
 
         {tab === "dashboard" && <EmissionsTab />}
         {tab === "saf" && <SafTab />}
+        {tab === "mandate" && <MandateTab />}
         {tab === "reports" && <ReportsTab />}
         {tab === "integrations" && <IntegrationsTab />}
       </div>
@@ -337,6 +341,7 @@ function SafTab() {
       </div>
 
       <div className="card overflow-hidden">
+        <div className="overflow-x-auto"><div className="min-w-[820px]">
         <div className="grid grid-cols-12 gap-2 px-5 py-3 border-b label"
           style={{ borderColor: "var(--border)", backgroundColor: "var(--bg-secondary)" }}>
           <div className="col-span-4">Supplier</div>
@@ -402,6 +407,7 @@ function SafTab() {
             </div>
           ))}
         </div>
+        </div></div>
       </div>
     </div>
   );
@@ -482,6 +488,238 @@ function ReportsTab() {
             </div>
           ))}
         </div>
+      </div>
+    </div>
+  );
+}
+
+/* ============== ReFuelEU Mandate Tab ============== */
+
+const mandateMilestones = [
+  { year: 2025, target: 2, actual: 2.4, fineRisk: false, regulation: "ReFuelEU Aviation Art. 4(1)" },
+  { year: 2030, target: 6, actual: null, fineRisk: false, regulation: "Includes 1.2% synthetic SAF sub-mandate" },
+  { year: 2032, target: 6, actual: null, fineRisk: false, regulation: "Synthetic SAF sub-mandate: 2.0%" },
+  { year: 2035, target: 20, actual: null, fineRisk: true, regulation: "Synthetic SAF sub-mandate: 5.0%" },
+  { year: 2040, target: 34, actual: null, fineRisk: true, regulation: "Synthetic SAF sub-mandate: 10.0%" },
+  { year: 2045, target: 42, actual: null, fineRisk: true, regulation: "Synthetic SAF sub-mandate: 15.0%" },
+  { year: 2050, target: 70, actual: null, fineRisk: true, regulation: "Synthetic SAF sub-mandate: 35.0%" },
+];
+
+const obligations = [
+  {
+    article: "Art. 4 — SAF blending",
+    obligor: "Aviation fuel suppliers",
+    requirement: "Min. SAF share at EU airports",
+    status: "compliant",
+    note: "Verified by EASA Q1 2026",
+  },
+  {
+    article: "Art. 5 — Synthetic share",
+    obligor: "Fuel suppliers",
+    requirement: "Sub-mandate for RFNBOs from 2030",
+    status: "preparing",
+    note: "Procurement in progress",
+  },
+  {
+    article: "Art. 6 — Airport infrastructure",
+    obligor: "Union airports >800k pax/yr",
+    requirement: "Must facilitate SAF supply",
+    status: "compliant",
+    note: "All 3 hubs ready",
+  },
+  {
+    article: "Art. 7 — Aircraft operator obligation",
+    obligor: "Operators >500 flights/yr from EU airports",
+    requirement: "Min. 90% of fuel uplifted at EU airports",
+    status: "compliant",
+    note: "94.2% YTD — above threshold",
+  },
+  {
+    article: "Art. 8 — Reporting",
+    obligor: "Operators & airports",
+    requirement: "Annual report to EASA by 31 March",
+    status: "scheduled",
+    note: "Auto-generated · ready to submit",
+  },
+];
+
+function MandateTab() {
+  const [selectedYear, setSelectedYear] = useState<number>(2030);
+  const selected = mandateMilestones.find((m) => m.year === selectedYear)!;
+  const currentMix = 8.2; // current SAF blend %
+  const yearsUntil = selected.year - 2026;
+  const gap = Math.max(0, selected.target - currentMix);
+
+  return (
+    <div className="space-y-5">
+      {/* Mandate timeline */}
+      <div className="card p-6">
+        <div className="flex items-start justify-between mb-6 flex-wrap gap-4">
+          <div>
+            <span className="label">ReFuelEU Aviation Regulation (EU) 2023/2405</span>
+            <h3 className="font-display text-xl font-bold mt-1.5"
+              style={{ color: "var(--text-primary)" }}>
+              SAF mandate trajectory
+            </h3>
+            <p className="text-xs mt-1.5 max-w-md"
+              style={{ color: "var(--text-muted)" }}>
+              Minimum SAF share in aviation fuel supplied at EU airports —
+              binding for all fuel suppliers from 1 Jan 2025.
+            </p>
+          </div>
+          <div className="flex items-baseline gap-2">
+            <span className="font-mono text-3xl font-bold" style={{ color: "#34d399" }}>
+              {currentMix}%
+            </span>
+            <span className="font-mono text-[10px] tracking-widest uppercase"
+              style={{ color: "var(--text-muted)" }}>
+              current blend
+            </span>
+          </div>
+        </div>
+
+        {/* Timeline */}
+        <div className="relative mt-8 mb-6">
+          {/* Track */}
+          <div className="absolute top-3 left-0 right-0 h-px"
+            style={{ backgroundColor: "var(--border)" }} />
+          {/* Filled track */}
+          <div className="absolute top-3 left-0 h-px"
+            style={{
+              width: `${(currentMix / 70) * 100}%`,
+              background: "linear-gradient(90deg, #34d399, #22d3ee)",
+            }} />
+
+          <div className="relative grid grid-cols-7 gap-1">
+            {mandateMilestones.map((m) => {
+              const isActive = m.year === selectedYear;
+              const isPast = m.actual !== null;
+              return (
+                <button key={m.year} onClick={() => setSelectedYear(m.year)}
+                  className="flex flex-col items-center group">
+                  <div className="w-6 h-6 rounded-full flex items-center justify-center transition-all"
+                    style={{
+                      backgroundColor: isActive ? "#34d399" : isPast ? "#34d39940" : "var(--bg-secondary)",
+                      border: `2px solid ${isActive ? "#34d399" : isPast ? "#34d399" : "var(--border)"}`,
+                      transform: isActive ? "scale(1.15)" : "scale(1)",
+                      boxShadow: isActive ? "0 0 0 4px rgba(52,211,153,0.15)" : "none",
+                    }}>
+                    {isPast && (
+                      <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
+                        <path d="M2 5L4 7L8 3"
+                          stroke={isActive ? "white" : "#34d399"}
+                          strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                    )}
+                  </div>
+                  <div className="mt-3 text-center">
+                    <div className="font-mono text-sm font-bold mb-0.5"
+                      style={{
+                        color: isActive ? "#34d399" : "var(--text-primary)",
+                      }}>
+                      {m.target}%
+                    </div>
+                    <div className="font-mono text-[10px] tracking-widest"
+                      style={{ color: "var(--text-muted)" }}>
+                      {m.year}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Selected detail */}
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 pt-6 mt-6 border-t"
+          style={{ borderColor: "var(--border)" }}>
+          <div>
+            <div className="label mb-1.5">{selected.year} target</div>
+            <div className="font-mono text-2xl font-bold" style={{ color: "#34d399" }}>
+              {selected.target}%
+            </div>
+          </div>
+          <div>
+            <div className="label mb-1.5">Current vs target</div>
+            <div className="font-mono text-2xl font-bold"
+              style={{ color: gap > 0 ? "#fbbf24" : "#34d399" }}>
+              {gap > 0 ? `−${gap.toFixed(1)}pp` : "On track"}
+            </div>
+          </div>
+          <div>
+            <div className="label mb-1.5">Years to deadline</div>
+            <div className="font-mono text-2xl font-bold"
+              style={{ color: "var(--text-primary)" }}>
+              {yearsUntil > 0 ? yearsUntil : "Achieved"}
+            </div>
+          </div>
+          <div>
+            <div className="label mb-1.5">Compliance risk</div>
+            <div className="font-mono text-2xl font-bold"
+              style={{ color: selected.fineRisk && gap > 0 ? "#f87171" : "#34d399" }}>
+              {selected.fineRisk && gap > 0 ? "High" : "Low"}
+            </div>
+          </div>
+        </div>
+        <div className="mt-4 pt-4 border-t font-mono text-[11px]"
+          style={{ borderColor: "var(--border)", color: "var(--text-secondary)" }}>
+          → {selected.regulation}
+        </div>
+      </div>
+
+      {/* Obligations */}
+      <div className="card overflow-hidden">
+        <div className="px-5 py-3 border-b"
+          style={{ borderColor: "var(--border)" }}>
+          <span className="label">Article-level obligations</span>
+        </div>
+        <div className="overflow-x-auto"><div className="min-w-[820px]">
+        <div className="grid grid-cols-12 gap-2 px-5 py-3 border-b label"
+          style={{ borderColor: "var(--border)", backgroundColor: "var(--bg-secondary)" }}>
+          <div className="col-span-3">Article</div>
+          <div className="col-span-3">Obligor</div>
+          <div className="col-span-4">Requirement</div>
+          <div className="col-span-2 text-right">Status</div>
+        </div>
+        <div className="divide-y" style={{ borderColor: "var(--border)" }}>
+          {obligations.map((o) => {
+            const statusColor = o.status === "compliant" ? "#34d399"
+              : o.status === "preparing" ? "#fbbf24"
+              : "#22d3ee";
+            return (
+              <div key={o.article} className="grid grid-cols-12 gap-2 px-5 py-4 items-start">
+                <div className="col-span-3">
+                  <div className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>
+                    {o.article}
+                  </div>
+                </div>
+                <div className="col-span-3 text-xs"
+                  style={{ color: "var(--text-secondary)" }}>
+                  {o.obligor}
+                </div>
+                <div className="col-span-4">
+                  <div className="text-sm" style={{ color: "var(--text-primary)" }}>
+                    {o.requirement}
+                  </div>
+                  <div className="font-mono text-[10px] mt-0.5"
+                    style={{ color: "var(--text-muted)" }}>
+                    {o.note}
+                  </div>
+                </div>
+                <div className="col-span-2 flex justify-end">
+                  <span className="px-2 py-0.5 rounded font-mono text-[10px] tracking-widest uppercase"
+                    style={{
+                      color: statusColor,
+                      backgroundColor: `${statusColor}15`,
+                    }}>
+                    {o.status}
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        </div></div>
       </div>
     </div>
   );

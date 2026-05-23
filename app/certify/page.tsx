@@ -3,6 +3,7 @@
 import { useState, useMemo, useRef, useEffect } from "react";
 import { ToolNav } from "@/components/ToolNav";
 import { Backdrop } from "@/components/Backdrop";
+import { RequirementDrawer } from "@/components/RequirementDrawer";
 import { getTool } from "@/lib/tools";
 
 const tool = getTool("certify");
@@ -77,6 +78,7 @@ export default function CertifyPage() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<Status | "all">("all");
   const [requirements] = useState(initialRequirements);
+  const [drawerReq, setDrawerReq] = useState<Requirement | null>(null);
 
   const filtered = useMemo(() => {
     return requirements.filter((r) => {
@@ -166,11 +168,20 @@ export default function CertifyPage() {
             statusFilter={statusFilter}
             setStatusFilter={setStatusFilter}
             allRequirements={requirements}
+            onOpenDrawer={setDrawerReq}
           />
         )}
         {tab === "chat" && <ChatTab />}
         {tab === "upload" && <UploadTab />}
       </div>
+
+      <RequirementDrawer
+        req={drawerReq}
+        onClose={() => setDrawerReq(null)}
+        accent={tool.accent}
+        accentSoft={tool.accentSoft}
+        accentBorder={tool.accentBorder}
+      />
     </main>
   );
 }
@@ -202,13 +213,14 @@ function StatCard({ label, value, hint, color, big }: {
 
 /* ============== Workspace Tab ============== */
 
-function WorkspaceTab({ filtered, search, setSearch, statusFilter, setStatusFilter, allRequirements }: {
+function WorkspaceTab({ filtered, search, setSearch, statusFilter, setStatusFilter, allRequirements, onOpenDrawer }: {
   filtered: Requirement[];
   search: string;
   setSearch: (v: string) => void;
   statusFilter: Status | "all";
   setStatusFilter: (v: Status | "all") => void;
   allRequirements: Requirement[];
+  onOpenDrawer: (r: Requirement) => void;
 }) {
   return (
     <>
@@ -248,6 +260,8 @@ function WorkspaceTab({ filtered, search, setSearch, statusFilter, setStatusFilt
       </div>
 
       <div className="card overflow-hidden">
+        <div className="overflow-x-auto">
+        <div className="min-w-[920px]">
         <div className="grid grid-cols-12 px-5 py-3 border-b label"
           style={{ borderColor: "var(--border)", backgroundColor: "var(--bg-secondary)" }}>
           <div className="col-span-2">ID</div>
@@ -263,8 +277,8 @@ function WorkspaceTab({ filtered, search, setSearch, statusFilter, setStatusFilt
             const p = priorityConfig[req.priority];
             const pct = (req.evidence / req.required) * 100;
             return (
-              <div key={req.id}
-                className="grid grid-cols-12 items-center gap-2 px-5 py-4 transition-colors hover:bg-white/[0.02]">
+              <button key={req.id} onClick={() => onOpenDrawer(req)}
+                className="w-full text-left grid grid-cols-12 items-center gap-2 px-5 py-4 transition-colors hover:bg-white/[0.03] cursor-pointer">
                 <div className="col-span-2 flex items-center gap-2">
                   <span className="font-mono text-xs px-2 py-0.5 rounded border"
                     style={{
@@ -311,13 +325,18 @@ function WorkspaceTab({ filtered, search, setSearch, statusFilter, setStatusFilt
                     </span>
                   </div>
                 </div>
-                <div className="col-span-2 flex justify-end">
+                <div className="col-span-2 flex justify-end items-center gap-2">
                   <span className="px-2 py-1 rounded font-mono text-[10px] tracking-widest uppercase"
                     style={{ color: s.color, backgroundColor: s.bg }}>
                     {s.label}
                   </span>
+                  <svg width="11" height="11" viewBox="0 0 11 11" fill="none"
+                    style={{ color: "var(--text-muted)" }}>
+                    <path d="M3 2L7 5.5L3 9" stroke="currentColor"
+                      strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
                 </div>
-              </div>
+              </button>
             );
           })}
           {filtered.length === 0 && (
@@ -326,6 +345,8 @@ function WorkspaceTab({ filtered, search, setSearch, statusFilter, setStatusFilt
               <div className="text-sm">No requirements match your filters.</div>
             </div>
           )}
+        </div>
+        </div>
         </div>
       </div>
     </>
