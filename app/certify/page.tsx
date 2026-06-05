@@ -376,7 +376,7 @@ export default function CertifyPage() {
         setNavStep(3);
         setAnalysisStatus("");
       }
-    }, 500);
+    }, 750);
   }
 
   const tabs: { id: Tab; label: string; short: string; badge?: string }[] = [
@@ -645,6 +645,25 @@ function NavigatorTab({
     </div>
   );
 
+  /* Analysis loading — must be checked before step 2 since navStep stays 2 during the interval */
+  if (analysisLoading) return (
+    <div className="card p-12 flex flex-col items-center justify-center min-h-[360px] text-center">
+      <div className="w-16 h-16 rounded-2xl flex items-center justify-center mb-6 relative"
+        style={{ backgroundColor: tool.accentSoft, border: `1px solid ${tool.accentBorder}` }}>
+        <svg width="28" height="28" viewBox="0 0 28 28" fill="none" className="animate-spin" style={{ animationDuration: "1.5s" }}>
+          <circle cx="14" cy="14" r="11" stroke={tool.accentBorder} strokeWidth="2" />
+          <path d="M14 3C18.97 3 23.12 6.15 24.7 10.5" stroke={tool.accent} strokeWidth="2.5" strokeLinecap="round" />
+        </svg>
+      </div>
+      <div className="font-display text-xl font-bold mb-2" style={{ color: "var(--text-primary)" }}>
+        Analysing regulatory landscape
+      </div>
+      <div className="font-mono text-sm animate-pulse" style={{ color: tool.accent }}>
+        {analysisStatus}
+      </div>
+    </div>
+  );
+
   /* Step 2 — product details */
   if (step === 2) return (
     <div className="max-w-2xl space-y-5">
@@ -718,25 +737,6 @@ function NavigatorTab({
             </svg>
           </button>
         </div>
-      </div>
-    </div>
-  );
-
-  /* Analysis loading */
-  if (analysisLoading) return (
-    <div className="card p-12 flex flex-col items-center justify-center min-h-[360px] text-center">
-      <div className="w-16 h-16 rounded-2xl flex items-center justify-center mb-6 relative"
-        style={{ backgroundColor: tool.accentSoft, border: `1px solid ${tool.accentBorder}` }}>
-        <svg width="28" height="28" viewBox="0 0 28 28" fill="none" className="animate-spin" style={{ animationDuration: "1.5s" }}>
-          <circle cx="14" cy="14" r="11" stroke={tool.accentBorder} strokeWidth="2" />
-          <path d="M14 3C18.97 3 23.12 6.15 24.7 10.5" stroke={tool.accent} strokeWidth="2.5" strokeLinecap="round" />
-        </svg>
-      </div>
-      <div className="font-display text-xl font-bold mb-2" style={{ color: "var(--text-primary)" }}>
-        Analysing regulatory landscape
-      </div>
-      <div className="font-mono text-sm animate-pulse" style={{ color: tool.accent }}>
-        {analysisStatus}
       </div>
     </div>
   );
