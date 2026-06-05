@@ -3,579 +3,1509 @@
 import { useState, useMemo, useRef, useEffect } from "react";
 import { ToolNav } from "@/components/ToolNav";
 import { Backdrop } from "@/components/Backdrop";
-import { RequirementDrawer } from "@/components/RequirementDrawer";
-import { getTool } from "@/lib/tools";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
 import { useToast } from "@/components/Toast";
+import { getTool } from "@/lib/tools";
 
 const tool = getTool("certify");
 
-type Status = "compliant" | "gap" | "in-progress";
-type Priority = "critical" | "high" | "medium";
+/* ═══════════════════════ TYPES ═══════════════════════ */
 
-type Requirement = {
+type Tab = "navigator" | "readiness" | "gaps" | "roadmap" | "stakeholders" | "documents" | "chat";
+type InnovationType = "hydrogen" | "ai-software" | "evtol" | "saf" | "composite" | "uas" | "battery" | "custom";
+type ReadinessAnswer = "yes" | "partial" | "no";
+type GapStatus = "present" | "partial" | "missing";
+
+interface GapItem {
   id: string;
-  title: string;
-  category: string;
-  status: Status;
-  priority: Priority;
-  owner: string;
-  due: string;
-  evidence: number;
-  required: number;
-};
-
-const initialRequirements: Requirement[] = [
-  { id: "CS-25.1309", title: "Equipment, Systems and Installations — Safety Assessment", category: "Systems", status: "compliant", priority: "high", owner: "M. Akkerman", due: "2026-07-15", evidence: 12, required: 12 },
-  { id: "CS-E.810", title: "Engine Type Design — Electric Propulsion Architecture", category: "Propulsion", status: "gap", priority: "critical", owner: "L. Vermeer", due: "2026-06-30", evidence: 4, required: 14 },
-  { id: "AMC 20-3", title: "Maintenance Review Board — Initial Schedule Definition", category: "Maintenance", status: "in-progress", priority: "medium", owner: "S. Yildiz", due: "2026-09-01", evidence: 7, required: 10 },
-  { id: "CS-25.571", title: "Damage Tolerance and Fatigue Evaluation", category: "Structures", status: "compliant", priority: "high", owner: "M. Akkerman", due: "2026-08-12", evidence: 18, required: 18 },
-  { id: "CS-ETSO-C119e", title: "TCAS II Airborne Equipment — Functional Compliance", category: "Avionics", status: "gap", priority: "critical", owner: "K. de Boer", due: "2026-06-15", evidence: 2, required: 9 },
-  { id: "AMC 20-29", title: "Lithium Battery Systems — Thermal Runaway Protection", category: "Propulsion", status: "in-progress", priority: "high", owner: "L. Vermeer", due: "2026-07-22", evidence: 8, required: 11 },
-  { id: "SC E-19", title: "Special Conditions — Hybrid Electric Propulsion", category: "Propulsion", status: "in-progress", priority: "critical", owner: "L. Vermeer", due: "2026-08-30", evidence: 5, required: 16 },
-  { id: "CS-25.1316", title: "System Lightning Protection", category: "Systems", status: "compliant", priority: "medium", owner: "K. de Boer", due: "2026-09-15", evidence: 6, required: 6 },
-  { id: "CS-25.831", title: "Cabin Ventilation Air Quality", category: "Cabin", status: "compliant", priority: "medium", owner: "S. Yildiz", due: "2026-10-01", evidence: 9, required: 9 },
-];
-
-const statusConfig: Record<Status, { label: string; color: string; bg: string }> = {
-  compliant: { label: "Compliant", color: "#34d399", bg: "rgba(52,211,153,0.12)" },
-  gap: { label: "Gap detected", color: "#f87171", bg: "rgba(248,113,113,0.12)" },
-  "in-progress": { label: "In progress", color: "#fbbf24", bg: "rgba(251,191,36,0.12)" },
-};
-
-const priorityConfig: Record<Priority, { label: string; color: string }> = {
-  critical: { label: "CRIT", color: "#f87171" },
-  high: { label: "HIGH", color: "#fbbf24" },
-  medium: { label: "MED", color: "#38bdf8" },
-};
-
-const suggestedPrompts = [
-  "Welke eisen gelden voor elektrisch taxiën?",
-  "Welke documenten ontbreken voor CS-E.810?",
-  "Wat is de status van TCAS II compliance?",
-  "Vat de huidige gaps samen voor het audit team",
-];
-
-const aiResponses: Record<string, string> = {
-  "elektrisch": "Voor elektrisch taxiën (e-taxi) zijn de volgende EASA-requirements relevant:\n\n• CS-25.1309 — System safety assessment voor het elektrische aandrijfsysteem\n• AMC 20-29 — Lithium batterijsystemen en thermal runaway protectie\n• CS-E.810 — Type certificering van de elektromotoren\n• SC E-19 — Special Conditions voor hybride en volledig elektrische voortstuwing\n\nZorg ook voor een compliance matrix t.o.v. de EASA Special Conditions SC/E-19 en koppel je test campaign rechtstreeks aan AMC 20-29 paragrafen 4.3 en 5.1.",
-  "documenten": "Voor CS-E.810 ontbreken momenteel:\n\n1. Type Design Review report (TDR-E810-003)\n2. Failure Mode and Effects Analysis (FMEA-PROP-V2)\n3. Endurance test data — minimum 150 hour campaign\n4. Vibration qualification per RTCA DO-160G section 8\n5. Software Quality Assurance evidence per DO-178C DAL-A\n\n→ Aanbeveling: prioriteer items 1 en 2 vóór de A-PMR review op 2026-06-30.",
-  "tcas": "TCAS II — Status: GAP DETECTED\n\nHuidig: 2 van 9 evidence items submitted.\n\nOntbrekende items:\n• Functional flight test report (CS-ETSO-C119e §3.2)\n• Interoperability test with Mode S transponder\n• Aural alert verification (RTCA DO-185B)\n• Performance test in dense traffic scenario\n• Software lifecycle data per DO-178C\n\nDeadline: 2026-06-15 (24 dagen). Eigenaar: K. de Boer.",
-  "gaps": "Huidige open gaps (gesorteerd op urgentie):\n\n[CRIT] CS-ETSO-C119e — TCAS II — deadline in 24 dagen\n[CRIT] CS-E.810 — Engine Type Design — deadline in 39 dagen\n[CRIT] SC E-19 — Hybrid Propulsion — deadline in 99 dagen\n[HIGH] AMC 20-29 — Lithium Battery Systems — deadline in 61 dagen\n\nTotaal: 4 actieve gaps, waarvan 3 critical. Aanbevolen om volgende week een audit standup te plannen rondom de twee deadlines in juni.",
-  "default": "Ik heb je vraag verwerkt. Op basis van de huidige certificeringscontext (EASA CS-25 amendment 28, ReFuelEU mandates en je actieve project workspace) raad ik aan om de relevante requirements te koppelen aan je test campaign.\n\nWil je dat ik een specifieke requirement-set genereer of een document parse?",
-};
-
-function getResponse(query: string): string {
-  const q = query.toLowerCase();
-  if (q.includes("elektr") || q.includes("taxi")) return aiResponses["elektrisch"];
-  if (q.includes("document") || q.includes("ontbreek") || q.includes("missing") || q.includes("e.810")) return aiResponses["documenten"];
-  if (q.includes("tcas") || q.includes("c119")) return aiResponses["tcas"];
-  if (q.includes("gap") || q.includes("samenvat") || q.includes("audit") || q.includes("status")) return aiResponses["gaps"];
-  return aiResponses["default"];
+  name: string;
+  status: GapStatus;
+  notes: string;
 }
 
-type ChatMsg = { role: "user" | "assistant"; text: string; ts: number };
+interface RegEntry {
+  label: string;
+  description: string;
+  icon: string;
+  primary: string[];
+  standards: string[];
+  route: string;
+  complexity: 1 | 2 | 3 | 4;
+  months: [number, number];
+  cost: string;
+  artifacts: string[];
+  stakeholders: string[];
+}
+
+interface ChatMessage {
+  role: "user" | "assistant";
+  content: string;
+}
+
+/* ═══════════════════════ REGULATION MAP ═══════════════════════ */
+
+const REGULATION_MAP: Record<InnovationType, RegEntry> = {
+  hydrogen: {
+    label: "Hydrogen / Fuel System",
+    description: "Hydrogen propulsion, fuel storage or distribution systems for aviation applications",
+    icon: "H₂",
+    primary: ["CS-25 Amendment 28", "EASA SC-H2 Special Condition", "AMC 20-29"],
+    standards: ["ISO 19881", "EN 13480", "RTCA DO-160G", "ARP4761", "SAE AS6858"],
+    route: "Type Certificate (TC) via EASA SC-H2 Special Condition",
+    complexity: 4,
+    months: [24, 48],
+    cost: "€800k – €3.5M",
+    artifacts: [
+      "Functional Hazard Assessment (FHA)",
+      "Preliminary & System Safety Assessment (PSSA / SSA)",
+      "FMEA & Fault Tree Analysis (FTA)",
+      "Hydrogen-specific Hazard Assessment",
+      "Pressure Vessel Certification (ISO 19881)",
+      "Certification Plan",
+      "Compliance Matrix",
+      "Ground Test Procedures & Reports",
+      "Flight Test Plan",
+      "Environmental Qualification Tests (DO-160G)",
+      "Validation & Verification Reports",
+    ],
+    stakeholders: ["EASA", "National Aviation Authority (NAA)", "NLR / DLR", "Kiwa / TÜV SÜD (notified body)", "Hydrogen safety specialist"],
+  },
+  "ai-software": {
+    label: "AI / ML Software",
+    description: "Machine learning models, AI decision support or autonomous functions in aviation",
+    icon: "AI",
+    primary: ["EASA AI Roadmap v2.0", "DO-178C (DAL A/B)", "EUROCAE ED-324"],
+    standards: ["ARP4754B", "DO-330", "ISO/IEC 42001", "EASA AI/ML concept paper 2024"],
+    route: "Software Approval via DO-178C + AI assurance supplement (ED-324)",
+    complexity: 4,
+    months: [18, 36],
+    cost: "€400k – €2M",
+    artifacts: [
+      "PSAC – Plan for Software Aspects of Certification",
+      "Software Requirements Specification (SRS)",
+      "Software Design Description (SDD)",
+      "Code review & verification evidence",
+      "AI/ML model specification & training data description",
+      "Operational Design Domain (ODD) definition",
+      "Bias, robustness & distribution shift analysis",
+      "Human oversight & intervention documentation",
+      "Software Configuration Management Plan (SCMP)",
+      "Problem Reports & lifecycle data",
+    ],
+    stakeholders: ["EASA AI Taskforce", "National Aviation Authority", "DO-178 DER (Designated Eng. Representative)", "AI assurance specialist", "SESAR JU partner lab"],
+  },
+  evtol: {
+    label: "eVTOL / Electric Aircraft",
+    description: "Electric vertical takeoff/landing or novel electric propulsion aircraft",
+    icon: "eVTOL",
+    primary: ["EASA SC-VTOL Issue 2", "CS-23 Amendment 5", "Part-21J"],
+    standards: ["ARP4761", "ARP4754B", "RTCA DO-311A", "SAE AS6291", "MIL-STD-810H"],
+    route: "Type Certificate (TC) via SC-VTOL or CS-23 Amdt 5",
+    complexity: 4,
+    months: [48, 96],
+    cost: "€3M – €15M",
+    artifacts: [
+      "Certification Basis document",
+      "Means of Compliance (MoC) document",
+      "Flight Test Plan & reports",
+      "Electric propulsion safety case",
+      "Battery safety assessment (thermal runaway)",
+      "Structural substantiation (static & fatigue)",
+      "Emergency Response Plan",
+      "Pilot Type Rating program specification",
+      "Airworthiness Limitations section",
+    ],
+    stakeholders: ["EASA Rotorcraft / Propulsion section", "FAA (bilateral agreement)", "NLR Flight Testing", "Battery certification specialist (DNV)", "OEM airframe partner"],
+  },
+  saf: {
+    label: "Sustainable Aviation Fuel",
+    description: "SAF production process, blending pathway or supply chain certification",
+    icon: "SAF",
+    primary: ["ASTM D7566 Annex", "ICAO Annex 16 Vol IV", "EU ReFuelEU (2023/2405)"],
+    standards: ["ASTM D4054", "ICAO CORSIA methodology", "RSB certification standard", "ISCC+ scheme"],
+    route: "ASTM D7566 Annex approval + CORSIA sustainability certification",
+    complexity: 3,
+    months: [18, 42],
+    cost: "€300k – €1.2M",
+    artifacts: [
+      "Fuel specification data package (ASTM D4054)",
+      "Fit-for-purpose testing results",
+      "Sustainability audit report (RSB / ISCC+)",
+      "Life Cycle Analysis (LCA) per CORSIA methodology",
+      "CORSIA eligibility documentation",
+      "Blending protocol & quality management plan",
+      "Airline & OEM approval letters",
+    ],
+    stakeholders: ["ASTM D02.J0.06 Aviation Fuel committee", "ICAO CAAF/3 secretariat", "Airline QA team", "RSB / ISCC auditor", "Accredited fuel test laboratory"],
+  },
+  composite: {
+    label: "Composite Structure",
+    description: "New composite materials, structures or novel manufacturing processes",
+    icon: "COMP",
+    primary: ["CS-25 / CS-23", "FAA AC 21-26", "ASTM material standards", "EN 9100"],
+    standards: ["ASTM D3039", "ASTM D3518", "ASTM E1876", "SAE MAM standards", "EN 2562"],
+    route: "Material qualification + structural substantiation under CS-25/CS-23",
+    complexity: 3,
+    months: [18, 42],
+    cost: "€500k – €2.5M",
+    artifacts: [
+      "Material Qualification Report (per MMPDS / CMH-17)",
+      "Structural Analysis Report",
+      "Coupon, element & sub-component test data",
+      "Repair Scheme documentation",
+      "NDI (Non-Destructive Inspection) procedures",
+      "Damage Tolerance (DT) analysis",
+      "Maintenance & inspection requirements",
+    ],
+    stakeholders: ["EASA Structures specialist", "NLR Structural Testing", "Material supplier / manufacturer", "MRO & repair station"],
+  },
+  uas: {
+    label: "UAS / Drone System",
+    description: "Unmanned aircraft for specific category operations or certified UAS",
+    icon: "UAS",
+    primary: ["EU Reg. 2019/945", "EU Reg. 2019/947", "EASA CS-UAS", "SORA v2.5"],
+    standards: ["JARUS SORA", "ARP94910", "ISO 21384", "EUROCAE ED-269", "ASTM F3269"],
+    route: "UAS operator authorization via SORA + CS-UAS (specific / certified category)",
+    complexity: 2,
+    months: [6, 24],
+    cost: "€50k – €600k",
+    artifacts: [
+      "Operational Concept Document (OCD)",
+      "SORA analysis & residual risk assessment",
+      "Concept of Operations (ConOps)",
+      "Ground Risk Class (GRC) assessment",
+      "Air Risk Class (ARC) assessment",
+      "Emergency & contingency procedures",
+      "C2 link budget analysis",
+    ],
+    stakeholders: ["EASA / National CAA", "ANSP (air traffic service provider)", "Local authority", "Notified body (UAS-specific)"],
+  },
+  battery: {
+    label: "Battery / Energy Storage",
+    description: "Aviation battery systems, battery management systems or energy storage",
+    icon: "BAT",
+    primary: ["CS-E Battery", "RTCA DO-311A", "SAE AS6968", "CS-25 Amendment 28"],
+    standards: ["UN 38.3", "IEC 62133-2", "UL 2580", "ARP5765", "IEC 62660"],
+    route: "Propulsion TC modification + battery-specific TSO/ETSO",
+    complexity: 3,
+    months: [12, 30],
+    cost: "€300k – €1.5M",
+    artifacts: [
+      "Battery Safety Assessment (thermal runaway analysis)",
+      "Environmental qualification tests (DO-160G)",
+      "Cell abuse test results",
+      "Battery Management System (BMS) verification evidence",
+      "Charging system compliance",
+      "Maintenance procedures & limitations",
+    ],
+    stakeholders: ["EASA Propulsion section", "Cell manufacturer", "Battery test lab (DNV / TÜV SÜD)", "Aircraft OEM integration team"],
+  },
+  custom: {
+    label: "Custom / Other Innovation",
+    description: "Novel innovation requiring regulatory classification before certification pathway",
+    icon: "?",
+    primary: ["To be determined via EASA pre-consultation"],
+    standards: ["Applicable codes TBD after classification"],
+    route: "Regulatory pre-consultation → classification → certification basis definition",
+    complexity: 2,
+    months: [6, 24],
+    cost: "TBD after classification",
+    artifacts: [
+      "Innovation description document",
+      "Preliminary hazard identification",
+      "Regulatory pre-consultation request letter",
+      "Technical classification memo",
+    ],
+    stakeholders: ["EASA General Aviation section", "National Aviation Authority", "Aviation consultant (pre-consultation support)"],
+  },
+};
+
+/* ═══════════════════════ READINESS QUESTIONS ═══════════════════════ */
+
+const READINESS_QUESTIONS: { id: string; cat: string; q: string; w: number }[] = [
+  { id: "q01", cat: "Technology", q: "Your innovation has reached at least TRL 4 (technology validated in lab environment)?", w: 3 },
+  { id: "q02", cat: "Technology", q: "A functional prototype or proof-of-concept exists and has been demonstrated?", w: 3 },
+  { id: "q03", cat: "Technology", q: "Key performance parameters are defined and have been measured against targets?", w: 2 },
+  { id: "q04", cat: "Technology", q: "Critical design decisions are stable — no major architecture changes expected?", w: 2 },
+  { id: "q05", cat: "Safety Analysis", q: "A preliminary hazard analysis (PHA or Functional Hazard Assessment) has been performed?", w: 4 },
+  { id: "q06", cat: "Safety Analysis", q: "Failure modes and their effects have been systematically analyzed (FMEA/FMECA)?", w: 4 },
+  { id: "q07", cat: "Safety Analysis", q: "Safety objectives are defined and allocated to system / component level?", w: 3 },
+  { id: "q08", cat: "Safety Analysis", q: "Known failure modes are mitigated or accepted with documented justification?", w: 3 },
+  { id: "q09", cat: "Documentation", q: "A certification plan or compliance roadmap has been drafted and discussed with the authority?", w: 3 },
+  { id: "q10", cat: "Documentation", q: "System requirements are documented, baselined and under version control?", w: 3 },
+  { id: "q11", cat: "Documentation", q: "A requirement traceability matrix (RTM) exists linking regulations to design to test?", w: 2 },
+  { id: "q12", cat: "Documentation", q: "Design documentation covers system architecture and all key design decisions?", w: 2 },
+  { id: "q13", cat: "Testing", q: "Verification test procedures are defined for all critical functions?", w: 3 },
+  { id: "q14", cat: "Testing", q: "Environmental qualification tests (DO-160G or equivalent) are planned and resourced?", w: 2 },
+  { id: "q15", cat: "Testing", q: "Verification evidence for key requirements is available or formally in progress?", w: 3 },
+  { id: "q16", cat: "Testing", q: "A test facility or lab partnership for certification tests has been identified and contracted?", w: 2 },
+  { id: "q17", cat: "Organization", q: "A Quality Management System (EN/AS 9100) is implemented and externally audited?", w: 3 },
+  { id: "q18", cat: "Organization", q: "Configuration management and change control processes are operational?", w: 2 },
+  { id: "q19", cat: "Organization", q: "Certification has been formally discussed in a pre-application meeting with EASA / NAA?", w: 4 },
+  { id: "q20", cat: "Organization", q: "Dedicated budget and timeline for the full certification program are formally allocated?", w: 3 },
+];
+
+const SCAN_CATEGORIES = ["Technology", "Safety Analysis", "Documentation", "Testing", "Organization"];
+
+/* ═══════════════════════ ROADMAP ═══════════════════════ */
+
+const ROADMAP_PHASES = [
+  {
+    id: "p1", name: "Concept & Regulatory Framing", months: [0, 3], color: "#38bdf8", cost: "€20–80k", effort: "Low",
+    milestones: ["Regulatory pre-consultation (EASA/NAA)", "Certification basis identified", "Authority kick-off meeting", "Initial hazard identification"],
+    deliverables: ["Certification Plan (draft)", "Preliminary FHA", "Project master schedule"],
+  },
+  {
+    id: "p2", name: "Preliminary Design & Safety", months: [3, 10], color: "#6366f1", cost: "€80–350k", effort: "Medium",
+    milestones: ["System architecture review", "PSSA completed", "Means of Compliance agreed with authority", "SOI-1 (Stage of Involvement 1)"],
+    deliverables: ["PSSA", "System Requirements Specification", "Compliance Checklist v1", "Test strategy"],
+  },
+  {
+    id: "p3", name: "Detailed Design", months: [10, 20], color: "#a78bfa", cost: "€150–700k", effort: "High",
+    milestones: ["Critical Design Review (CDR)", "All test procedures finalized", "SOI-2 with authority", "Configuration baseline frozen"],
+    deliverables: ["SSA (draft)", "FMEA/FMECA", "Verification Plans", "Configuration Management Plan"],
+  },
+  {
+    id: "p4", name: "Testing & Evidence Closure", months: [20, 32], color: "#f59e0b", cost: "€300k–1.8M", effort: "Very high",
+    milestones: ["Ground testing complete", "Operational / flight trials", "All compliance items closed", "SOI-3 / final authority review"],
+    deliverables: ["Complete test reports", "Verification Reports", "SSA final", "Full compliance matrix"],
+  },
+  {
+    id: "p5", name: "Certification & Approval", months: [32, 38], color: "#34d399", cost: "€80–400k", effort: "Medium",
+    milestones: ["Authority final compliance review", "Type Inspection Authorization (TIA)", "Type Certificate / STC issuance"],
+    deliverables: ["TC / STC certificate", "Type Certificate Data Sheet (TCDS)", "Flight Manual supplement", "Approved Maintenance Documentation"],
+  },
+];
+
+/* ═══════════════════════ STAKEHOLDERS ═══════════════════════ */
+
+const STAKEHOLDERS = [
+  { name: "EASA", desc: "European Union Aviation Safety Agency — primary regulatory authority for TC/STC/ETSO", phase: "All phases", priority: "critical" as const, type: "authority" },
+  { name: "National Aviation Authority (NAA)", desc: "ILT (NL), LBA (DE), DGAC (FR) — national oversight and validation of the certification program", phase: "Phase 1, 3, 5", priority: "critical" as const, type: "authority" },
+  { name: "NLR – Netherlands Aerospace Centre", desc: "Independent test & research institute for complex certification campaigns and structural testing", phase: "Phase 3–4", priority: "high" as const, type: "lab" },
+  { name: "DLR – German Aerospace Center", desc: "Research & certification technical support for novel technologies (hydrogen, AI, composites)", phase: "Phase 2–4", priority: "high" as const, type: "lab" },
+  { name: "TÜV SÜD / Bureau Veritas", desc: "Notified body and approved test lab for structural, electrical and safety qualification testing", phase: "Phase 3–5", priority: "high" as const, type: "notified" },
+  { name: "Kiwa (NL notified body)", desc: "Dutch notified body for product approval and EN 9100 / QMS audits", phase: "Phase 3–5", priority: "medium" as const, type: "notified" },
+  { name: "AFuzion / Assystem", desc: "Specialized aviation certification consulting (DO-178, ARP4761, process audits, DER services)", phase: "Phase 1–5", priority: "medium" as const, type: "consultant" },
+  { name: "OEM / System Integrator", desc: "Aircraft or system OEM that holds or supports the Type Certificate", phase: "Phase 2–5", priority: "high" as const, type: "industry" },
+  { name: "Tier-1 Suppliers (Safran, Collins, Honeywell)", desc: "Component / subsystem suppliers with Design Organisation Approval (DOA)", phase: "Phase 2–4", priority: "medium" as const, type: "industry" },
+  { name: "Clean Aviation / SESAR JU", desc: "EU R&D programs providing co-funding, regulatory facilitation and demo opportunities", phase: "Phase 1–2", priority: "low" as const, type: "program" },
+];
+
+/* ═══════════════════════ DOCUMENT TEMPLATES ═══════════════════════ */
+
+const DOC_TEMPLATES = [
+  { id: "d01", name: "Certification Plan (CP)", cat: "Planning", desc: "Master document describing certification approach, basis, schedule and responsibilities.", pages: "25–40 pages", priority: "critical" as const },
+  { id: "d02", name: "Compliance Checklist / Matrix", cat: "Planning", desc: "Maps every applicable requirement to the means of compliance and evidence reference.", pages: "50–200 rows", priority: "critical" as const },
+  { id: "d03", name: "Functional Hazard Assessment (FHA)", cat: "Safety", desc: "Top-level safety analysis identifying all failure conditions and their severity classification.", pages: "15–30 pages", priority: "critical" as const },
+  { id: "d04", name: "Preliminary System Safety Assessment (PSSA)", cat: "Safety", desc: "Safety requirements allocation and architecture-level safety analysis.", pages: "20–40 pages", priority: "critical" as const },
+  { id: "d05", name: "System Safety Assessment (SSA)", cat: "Safety", desc: "Final verification that all safety requirements are met at system level.", pages: "30–60 pages", priority: "critical" as const },
+  { id: "d06", name: "FMEA / FMECA", cat: "Safety", desc: "Systematic analysis of failure modes, their effects on system function and criticality ranking.", pages: "100–500 rows", priority: "critical" as const },
+  { id: "d07", name: "Requirement Traceability Matrix (RTM)", cat: "Requirements", desc: "Bidirectional traceability from regulations → design requirements → test evidence.", pages: "Dynamic matrix", priority: "critical" as const },
+  { id: "d08", name: "System Requirements Specification (SRS)", cat: "Requirements", desc: "Formal, verifiable system-level requirements with acceptance criteria.", pages: "40–80 pages", priority: "critical" as const },
+  { id: "d09", name: "Verification Plan", cat: "Testing", desc: "How each requirement will be verified — by test, analysis, inspection or similarity.", pages: "20–40 pages", priority: "high" as const },
+  { id: "d10", name: "Test Procedures", cat: "Testing", desc: "Step-by-step procedures for executing verification and validation tests.", pages: "Per test article", priority: "high" as const },
+  { id: "d11", name: "Verification Reports", cat: "Testing", desc: "Documented test results with pass/fail determination and compliance findings.", pages: "Per test item", priority: "high" as const },
+  { id: "d12", name: "Configuration Management Plan (CMP)", cat: "Organization", desc: "How the design baseline is controlled, released and changed through the certification program.", pages: "10–20 pages", priority: "medium" as const },
+];
+
+/* ═══════════════════════ MAIN PAGE ═══════════════════════ */
 
 export default function CertifyPage() {
-  const [tab, setTab] = useState<"workspace" | "chat" | "upload">("workspace");
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<Status | "all">("all");
-  const [requirements, setRequirements] = useLocalStorage<Requirement[]>(
-    "certify-requirements-v1",
-    initialRequirements,
-  );
-  const [drawerReq, setDrawerReq] = useState<Requirement | null>(null);
-  const [addOpen, setAddOpen] = useState(false);
+  const [tab, setTab] = useState<Tab>("navigator");
+  const [selectedType, setSelectedType] = useState<InnovationType | null>(null);
+  const [productName, setProductName] = useLocalStorage<string>("certify-product-name", "");
+  const [productDesc, setProductDesc] = useLocalStorage<string>("certify-product-desc", "");
+  const [navStep, setNavStep] = useState<1 | 2 | 3>(1);
+  const [analysisLoading, setAnalysisLoading] = useState(false);
+  const [analysisStatus, setAnalysisStatus] = useState("");
+  const [scanAnswers, setScanAnswers] = useLocalStorage<Record<string, ReadinessAnswer>>("certify-scan-v2", {});
+  const [gapItems, setGapItems] = useLocalStorage<GapItem[]>("certify-gaps-v2", []);
+  const [expandedPhase, setExpandedPhase] = useState<string | null>("p1");
   const { toast } = useToast();
 
-  // Keep drawer in sync with latest requirements
-  useEffect(() => {
-    if (!drawerReq) return;
-    const latest = requirements.find((r) => r.id === drawerReq.id);
-    if (latest && latest !== drawerReq) setDrawerReq(latest);
-  }, [requirements, drawerReq]);
+  const regulation = selectedType ? REGULATION_MAP[selectedType] : null;
 
-  function updateRequirement(updated: Requirement) {
-    setRequirements((rs) => rs.map((r) => (r.id === updated.id ? updated : r)));
+  const readinessScore = useMemo(() => {
+    const answered = Object.keys(scanAnswers).length;
+    if (answered === 0) return null;
+    const totalWeight = READINESS_QUESTIONS.reduce((a, q) => a + q.w * 2, 0);
+    const achieved = READINESS_QUESTIONS.reduce((a, q) => {
+      const ans = scanAnswers[q.id];
+      if (ans === "yes") return a + q.w * 2;
+      if (ans === "partial") return a + q.w;
+      return a;
+    }, 0);
+    return Math.round((achieved / totalWeight) * 100);
+  }, [scanAnswers]);
+
+  const gapSummary = useMemo(() => ({
+    present: gapItems.filter(g => g.status === "present").length,
+    partial: gapItems.filter(g => g.status === "partial").length,
+    missing: gapItems.filter(g => g.status === "missing").length,
+    total: gapItems.length,
+  }), [gapItems]);
+
+  function runAnalysis() {
+    if (!selectedType) return;
+    setAnalysisLoading(true);
+    const steps = [
+      "Classifying innovation type…",
+      "Matching applicable regulations…",
+      "Identifying certification route…",
+      "Mapping required evidence artifacts…",
+      "Calculating complexity and timeline…",
+    ];
+    let i = 0;
+    setAnalysisStatus(steps[0]);
+    const interval = setInterval(() => {
+      i++;
+      if (i < steps.length) {
+        setAnalysisStatus(steps[i]);
+      } else {
+        clearInterval(interval);
+        const reg = REGULATION_MAP[selectedType];
+        const items: GapItem[] = reg.artifacts.map((a, idx) => ({
+          id: `${selectedType}-${idx}`,
+          name: a,
+          status: "missing",
+          notes: "",
+        }));
+        setGapItems(items);
+        setAnalysisLoading(false);
+        setNavStep(3);
+        setAnalysisStatus("");
+      }
+    }, 500);
   }
 
-  function deleteRequirement(id: string) {
-    setRequirements((rs) => rs.filter((r) => r.id !== id));
-    setDrawerReq(null);
-    toast("Requirement deleted", { type: "success", description: id });
-  }
-
-  function addRequirement(req: Requirement) {
-    setRequirements((rs) => [req, ...rs]);
-    setAddOpen(false);
-    toast("Requirement added", { type: "success", description: `${req.id} · ${req.title}` });
-  }
-
-  const filtered = useMemo(() => {
-    return requirements.filter((r) => {
-      const matchesSearch =
-        !search ||
-        r.id.toLowerCase().includes(search.toLowerCase()) ||
-        r.title.toLowerCase().includes(search.toLowerCase());
-      const matchesStatus = statusFilter === "all" || r.status === statusFilter;
-      return matchesSearch && matchesStatus;
-    });
-  }, [requirements, search, statusFilter]);
-
-  const stats = useMemo(() => ({
-    total: requirements.length,
-    compliant: requirements.filter((r) => r.status === "compliant").length,
-    gaps: requirements.filter((r) => r.status === "gap").length,
-    inProgress: requirements.filter((r) => r.status === "in-progress").length,
-    completion: Math.round(
-      (requirements.reduce((acc, r) => acc + r.evidence, 0) /
-        requirements.reduce((acc, r) => acc + r.required, 0)) * 100
-    ),
-  }), [requirements]);
+  const tabs: { id: Tab; label: string; short: string; badge?: string }[] = [
+    { id: "navigator", label: "Regulatory Navigator", short: "Navigator", badge: navStep === 3 ? "✓" : undefined },
+    { id: "readiness", label: "Readiness Scan", short: "Readiness", badge: readinessScore !== null ? `${readinessScore}%` : undefined },
+    { id: "gaps", label: "Evidence Gaps", short: "Gaps", badge: gapSummary.total > 0 ? `${gapSummary.missing}` : undefined },
+    { id: "roadmap", label: "Roadmap", short: "Roadmap" },
+    { id: "stakeholders", label: "Stakeholder Map", short: "Stakeholders" },
+    { id: "documents", label: "Documents", short: "Documents" },
+    { id: "chat", label: "AI Coach", short: "AI Coach" },
+  ];
 
   return (
     <main className="min-h-screen relative">
       <Backdrop />
       <ToolNav tool={tool} />
-
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
+
         {/* Header */}
-        <div className="mb-6 sm:mb-10 flex flex-col md:flex-row md:items-end md:justify-between gap-4">
+        <div className="mb-6 sm:mb-8 flex flex-col md:flex-row md:items-end md:justify-between gap-4">
           <div className="min-w-0">
-            <span className="label">Workspace · electric-aircraft-program</span>
-            <h1 className="font-display text-3xl sm:text-4xl font-bold mt-2 mb-2"
-              style={{ color: "var(--text-primary)" }}>
-              Certification Workspace
+            <span className="label">
+              {selectedType ? `Active program · ${REGULATION_MAP[selectedType].label}` : "No program loaded · start in Navigator"}
+            </span>
+            <h1 className="font-display text-3xl sm:text-4xl font-bold mt-2 mb-2" style={{ color: "var(--text-primary)" }}>
+              Certification Copilot
             </h1>
-            <p className="text-sm sm:text-base max-w-2xl"
-              style={{ color: "var(--text-secondary)" }}>
-              Track requirements, detect gaps and chat with the AI assistant
-              about EASA, FAA and national aviation authorities.
+            <p className="text-sm sm:text-base max-w-2xl" style={{ color: "var(--text-secondary)" }}>
+              From idea to certified product — map your regulatory path, scan readiness, close evidence gaps and plan your timeline in one workspace.
             </p>
           </div>
-          <div className="flex items-center gap-2 flex-shrink-0">
-            <button onClick={() => {
-              const csv = [
-                ["ID", "Title", "Category", "Status", "Priority", "Owner", "Due", "Evidence", "Required"].join(","),
-                ...requirements.map(r => [r.id, `"${r.title}"`, r.category, r.status, r.priority, r.owner, r.due, r.evidence, r.required].join(",")),
-              ].join("\n");
-              const blob = new Blob([csv], { type: "text/csv" });
-              const url = URL.createObjectURL(blob);
-              const a = document.createElement("a");
-              a.href = url;
-              a.download = `requirements-${new Date().toISOString().slice(0,10)}.csv`;
-              a.click();
-              URL.revokeObjectURL(url);
-              toast("Exported", { type: "success", description: `${requirements.length} requirements to CSV` });
-            }}
-              className="btn btn-ghost flex-1 md:flex-initial justify-center">
-              <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
-                <path d="M7 2V10M3 6L7 10L11 6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              <span>Export</span>
-            </button>
-            <button onClick={() => setAddOpen(true)} className="btn flex-1 md:flex-initial justify-center"
-              style={{
-                color: "white",
-                background: "linear-gradient(135deg, var(--accent-blue), #0284c7)",
-                border: "1px solid rgba(56,189,248,0.3)",
-              }}>
-              + New <span className="hidden sm:inline">requirement</span>
-            </button>
-          </div>
+          {regulation && (
+            <div className="flex items-center gap-2 flex-shrink-0">
+              <ComplexityBadge n={regulation.complexity} />
+            </div>
+          )}
         </div>
 
         {/* Stats */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-3 mb-6 sm:mb-10">
-          <StatCard label="Total" value={stats.total} hint="requirements" />
-          <StatCard label="Compliant" value={stats.compliant} color="#34d399" hint={`${Math.round((stats.compliant/stats.total)*100)}%`} />
-          <StatCard label="Gaps" value={stats.gaps} color="#f87171" hint="active" />
-          <StatCard label="In progress" value={stats.inProgress} color="#fbbf24" hint="open" />
-          <StatCard label="Evidence" value={`${stats.completion}%`} color="#38bdf8" hint="completion" big />
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-3 mb-6 sm:mb-8">
+          <StatCard
+            label="Regulatory route"
+            value={selectedType ? "Mapped" : "—"}
+            color={selectedType ? "#34d399" : undefined}
+            hint={regulation ? regulation.route.split(" via ")[1] || regulation.route : "Run Navigator first"}
+          />
+          <StatCard
+            label="Readiness score"
+            value={readinessScore !== null ? `${readinessScore}%` : "—"}
+            color={readinessScore !== null ? (readinessScore >= 70 ? "#34d399" : readinessScore >= 40 ? "#fbbf24" : "#f87171") : undefined}
+            hint={readinessScore !== null ? (readinessScore >= 70 ? "Ready to proceed" : readinessScore >= 40 ? "Gaps to close" : "Not ready yet") : "Complete the scan"}
+          />
+          <StatCard
+            label="Evidence gaps"
+            value={gapSummary.total > 0 ? `${gapSummary.missing}` : "—"}
+            color={gapSummary.missing > 0 ? "#f87171" : gapSummary.total > 0 ? "#34d399" : undefined}
+            hint={gapSummary.total > 0 ? `${gapSummary.present} ready · ${gapSummary.partial} partial · ${gapSummary.missing} missing` : "Run Navigator first"}
+          />
+          <StatCard
+            label="Complexity"
+            value={regulation ? "●".repeat(regulation.complexity) : "—"}
+            color={regulation ? (["#34d399", "#fbbf24", "#f97316", "#f87171"] as const)[regulation.complexity - 1] : undefined}
+            hint={regulation ? (["Low", "Medium", "High", "Very high"] as const)[regulation.complexity - 1] : "—"}
+          />
+          <StatCard
+            label="Timeline est."
+            value={regulation ? `${regulation.months[0]}–${regulation.months[1]}mo` : "—"}
+            hint={regulation?.cost || "—"}
+            big
+          />
         </div>
 
         {/* Tabs */}
-        <div className="flex gap-1 mb-6 border-b items-end overflow-x-auto -mx-4 sm:mx-0 px-4 sm:px-0"
-          style={{ borderColor: "var(--border)" }}>
-          {(["workspace", "chat", "upload"] as const).map((t) => (
-            <button key={t} onClick={() => setTab(t)}
-              className="px-3 sm:px-5 py-3 font-mono text-[11px] tracking-[0.18em] uppercase transition-colors whitespace-nowrap flex-shrink-0"
+        <div className="flex gap-0.5 mb-6 border-b items-end overflow-x-auto -mx-4 sm:mx-0 px-4 sm:px-0" style={{ borderColor: "var(--border)" }}>
+          {tabs.map((t) => (
+            <button key={t.id} onClick={() => setTab(t.id)}
+              className="px-3 sm:px-4 py-3 font-mono text-[11px] tracking-[0.16em] uppercase transition-colors whitespace-nowrap flex-shrink-0 flex items-center gap-1.5"
               style={{
-                color: tab === t ? tool.accent : "var(--text-muted)",
-                borderBottom: `2px solid ${tab === t ? tool.accent : "transparent"}`,
+                color: tab === t.id ? tool.accent : "var(--text-muted)",
+                borderBottom: `2px solid ${tab === t.id ? tool.accent : "transparent"}`,
                 marginBottom: "-1px",
               }}>
-              {t === "workspace" ? "Requirements" : t === "chat" ? "AI Assistant" : "Documents"}
+              <span className="hidden sm:inline">{t.label}</span>
+              <span className="sm:hidden">{t.short}</span>
+              {t.badge && (
+                <span className="font-mono text-[9px] px-1.5 py-0.5 rounded"
+                  style={{
+                    color: t.badge === "✓" ? "#34d399" : "var(--text-muted)",
+                    backgroundColor: t.badge === "✓" ? "rgba(52,211,153,0.1)" : "var(--bg-secondary)",
+                    border: `1px solid ${t.badge === "✓" ? "rgba(52,211,153,0.3)" : "var(--border)"}`,
+                  }}>
+                  {t.badge}
+                </span>
+              )}
             </button>
           ))}
         </div>
 
-        {tab === "workspace" && (
-          <WorkspaceTab
-            filtered={filtered}
-            search={search}
-            setSearch={setSearch}
-            statusFilter={statusFilter}
-            setStatusFilter={setStatusFilter}
-            allRequirements={requirements}
-            onOpenDrawer={setDrawerReq}
+        {/* Tab content */}
+        {tab === "navigator" && (
+          <NavigatorTab
+            step={navStep} setStep={setNavStep}
+            selectedType={selectedType} setSelectedType={setSelectedType}
+            productName={productName} setProductName={setProductName}
+            productDesc={productDesc} setProductDesc={setProductDesc}
+            regulation={regulation}
+            analysisLoading={analysisLoading} analysisStatus={analysisStatus}
+            runAnalysis={runAnalysis}
+            onGoToGaps={() => setTab("gaps")}
+            onGoToRoadmap={() => setTab("roadmap")}
+            onGoToReadiness={() => setTab("readiness")}
           />
         )}
-        {tab === "chat" && <ChatTab />}
-        {tab === "upload" && <UploadTab />}
+        {tab === "readiness" && (
+          <ReadinessScanTab answers={scanAnswers} setAnswers={setScanAnswers} score={readinessScore} />
+        )}
+        {tab === "gaps" && (
+          <GapAnalysisTab items={gapItems} setItems={setGapItems} regulation={regulation} selectedType={selectedType} toast={toast} />
+        )}
+        {tab === "roadmap" && (
+          <RoadmapTab regulation={regulation} expandedPhase={expandedPhase} setExpandedPhase={setExpandedPhase} />
+        )}
+        {tab === "stakeholders" && (
+          <StakeholderTab regulation={regulation} />
+        )}
+        {tab === "documents" && (
+          <DocumentsTab regulation={regulation} toast={toast} />
+        )}
+        {tab === "chat" && (
+          <AIChatTab productName={productName} selectedType={selectedType} regulation={regulation} />
+        )}
       </div>
-
-      <RequirementDrawer
-        req={drawerReq}
-        onClose={() => setDrawerReq(null)}
-        onUpdate={updateRequirement}
-        onDelete={deleteRequirement}
-        accent={tool.accent}
-        accentSoft={tool.accentSoft}
-        accentBorder={tool.accentBorder}
-      />
-
-      {addOpen && (
-        <AddRequirementModal
-          onClose={() => setAddOpen(false)}
-          onCreate={addRequirement}
-        />
-      )}
     </main>
   );
 }
 
-/* ============== Add Requirement Modal ============== */
+/* ═══════════════════════ NAVIGATOR TAB ═══════════════════════ */
 
-function AddRequirementModal({ onClose, onCreate }: {
-  onClose: () => void;
-  onCreate: (r: Requirement) => void;
+const INNOVATION_TYPES: { id: InnovationType; label: string; desc: string; icon: string; color: string }[] = [
+  { id: "hydrogen", label: "Hydrogen System", desc: "Fuel storage, propulsion or distribution", icon: "H₂", color: "#38bdf8" },
+  { id: "ai-software", label: "AI / ML Software", desc: "Machine learning, autonomous functions", icon: "AI", color: "#a78bfa" },
+  { id: "evtol", label: "eVTOL / Electric Aircraft", desc: "Electric propulsion, novel aircraft", icon: "⚡", color: "#22d3ee" },
+  { id: "saf", label: "Sustainable Aviation Fuel", desc: "SAF production or supply pathway", icon: "🌿", color: "#34d399" },
+  { id: "composite", label: "Composite Structure", desc: "New materials or novel structures", icon: "◈", color: "#fb923c" },
+  { id: "uas", label: "UAS / Drone", desc: "Unmanned aircraft system", icon: "◎", color: "#fbbf24" },
+  { id: "battery", label: "Battery System", desc: "Aviation energy storage, BMS", icon: "⬡", color: "#f472b6" },
+  { id: "custom", label: "Custom / Other", desc: "Novel concept needing classification", icon: "?", color: "#94a3b8" },
+];
+
+function NavigatorTab({
+  step, setStep,
+  selectedType, setSelectedType,
+  productName, setProductName,
+  productDesc, setProductDesc,
+  regulation,
+  analysisLoading, analysisStatus,
+  runAnalysis, onGoToGaps, onGoToRoadmap, onGoToReadiness,
+}: {
+  step: 1 | 2 | 3; setStep: (s: 1 | 2 | 3) => void;
+  selectedType: InnovationType | null; setSelectedType: (t: InnovationType | null) => void;
+  productName: string; setProductName: (v: string) => void;
+  productDesc: string; setProductDesc: (v: string) => void;
+  regulation: RegEntry | null;
+  analysisLoading: boolean; analysisStatus: string;
+  runAnalysis: () => void;
+  onGoToGaps: () => void; onGoToRoadmap: () => void; onGoToReadiness: () => void;
 }) {
-  const [id, setId] = useState("");
-  const [title, setTitle] = useState("");
-  const [category, setCategory] = useState("Systems");
-  const [priority, setPriority] = useState<Priority>("medium");
-  const [owner, setOwner] = useState("");
-  const [due, setDue] = useState(new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10));
-  const [required, setRequired] = useState(8);
-
-  useEffect(() => {
-    function key(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
-    }
-    document.addEventListener("keydown", key);
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", key);
-      document.body.style.overflow = "";
-    };
-  }, [onClose]);
-
-  function submit() {
-    if (!id.trim() || !title.trim() || !owner.trim()) return;
-    onCreate({
-      id: id.trim(),
-      title: title.trim(),
-      category,
-      status: "in-progress",
-      priority,
-      owner: owner.trim(),
-      due,
-      evidence: 0,
-      required,
-    });
-  }
-
-  const valid = id.trim() && title.trim() && owner.trim();
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:px-4 animate-fade-in"
-      onClick={onClose}
-      style={{ backgroundColor: "rgba(5,9,18,0.6)", backdropFilter: "blur(4px)", animationDuration: "0.2s" }}>
-      <div onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg rounded-t-2xl sm:rounded-xl border overflow-hidden animate-fade-up flex flex-col"
-        style={{
-          backgroundColor: "var(--bg-card)",
-          borderColor: "var(--border-bright)",
-          boxShadow: "0 32px 60px -16px rgba(0,0,0,0.6)",
-          animationDuration: "0.25s",
-          maxHeight: "calc(100dvh - 1rem)",
-        }}>
-        <div className="h-1 flex-shrink-0" style={{ backgroundColor: tool.accent }} />
-        <div className="px-5 sm:px-6 py-4 sm:py-5 border-b flex items-center justify-between flex-shrink-0"
-          style={{ borderColor: "var(--border)" }}>
-          <h3 className="font-display text-lg font-bold" style={{ color: "var(--text-primary)" }}>
-            New requirement
-          </h3>
-          <button onClick={onClose}
-            className="w-9 h-9 rounded-lg flex items-center justify-center"
-            style={{ border: "1px solid var(--border)", color: "var(--text-muted)" }}
-            aria-label="Close">
-            <svg width="12" height="12" viewBox="0 0 11 11" fill="none">
-              <path d="M2 2L9 9M9 2L2 9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+  /* Step 1 — select innovation type */
+  if (step === 1) return (
+    <div className="space-y-6">
+      <div className="card p-6 sm:p-8">
+        <div className="max-w-2xl mb-8">
+          <h2 className="font-display text-2xl font-bold mb-2" style={{ color: "var(--text-primary)" }}>
+            What are you certifying?
+          </h2>
+          <p style={{ color: "var(--text-secondary)", fontSize: 14, lineHeight: 1.65 }}>
+            Select your innovation type. The Copilot will map the applicable regulations, certification route, required evidence and timeline — so you start with a complete picture, not a blank page.
+          </p>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+          {INNOVATION_TYPES.map((t) => {
+            const isSelected = selectedType === t.id;
+            return (
+              <button key={t.id} onClick={() => setSelectedType(t.id)}
+                className="text-left p-4 rounded-xl border transition-all relative"
+                style={{
+                  borderColor: isSelected ? t.color + "50" : "var(--border)",
+                  backgroundColor: isSelected ? t.color + "10" : "var(--bg-secondary)",
+                  boxShadow: isSelected ? `0 0 0 1px ${t.color}30` : "none",
+                }}>
+                <div className="font-mono text-lg font-bold mb-2" style={{ color: t.color }}>{t.icon}</div>
+                <div className="font-semibold text-sm mb-1" style={{ color: "var(--text-primary)" }}>{t.label}</div>
+                <div className="text-xs leading-snug" style={{ color: "var(--text-muted)" }}>{t.desc}</div>
+                {isSelected && (
+                  <div className="absolute top-2.5 right-2.5 w-2 h-2 rounded-full" style={{ backgroundColor: t.color }} />
+                )}
+              </button>
+            );
+          })}
+        </div>
+        <div className="mt-6 flex justify-end">
+          <button
+            onClick={() => setStep(2)}
+            disabled={!selectedType}
+            className="btn"
+            style={{
+              color: "white",
+              background: selectedType ? `linear-gradient(135deg, ${tool.accent}, #0284c7)` : "var(--bg-secondary)",
+              border: `1px solid ${selectedType ? tool.accentBorder : "var(--border)"}`,
+              opacity: selectedType ? 1 : 0.4,
+              padding: "11px 24px",
+            }}>
+            Continue to product details
+            <svg width="13" height="13" viewBox="0 0 13 13" fill="none">
+              <path d="M2 6.5H11M7.5 3L11 6.5L7.5 10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </button>
         </div>
+      </div>
 
-        <div className="px-5 sm:px-6 py-5 space-y-4 overflow-y-auto flex-1">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="label block mb-1.5">Requirement ID</label>
-              <input value={id} onChange={(e) => setId(e.target.value)}
-                placeholder="CS-25.1xxx" className="input" />
+      {/* Regulation quick-reference table */}
+      <div className="card overflow-hidden">
+        <div className="px-5 py-4 border-b" style={{ borderColor: "var(--border)" }}>
+          <span className="label">Regulation quick-reference by innovation type</span>
+        </div>
+        <div className="overflow-x-auto">
+          <div className="min-w-[640px]">
+            <div className="grid grid-cols-4 gap-2 px-5 py-3 label border-b" style={{ borderColor: "var(--border)", backgroundColor: "var(--bg-secondary)" }}>
+              <div>Innovation</div><div>Primary regulation</div><div>Certification route</div><div>Complexity · Timeline</div>
+            </div>
+            {INNOVATION_TYPES.filter(t => t.id !== "custom").map((t) => {
+              const r = REGULATION_MAP[t.id];
+              return (
+                <div key={t.id} className="grid grid-cols-4 gap-2 px-5 py-3.5 items-start border-b last:border-0 cursor-pointer hover:bg-[var(--bg-secondary)] transition-colors"
+                  style={{ borderColor: "var(--border)" }}
+                  onClick={() => { setSelectedType(t.id); setStep(2); }}>
+                  <div>
+                    <span className="font-mono text-[11px] font-bold" style={{ color: t.color }}>{t.label}</span>
+                  </div>
+                  <div className="text-xs" style={{ color: "var(--text-secondary)" }}>{r.primary[0]}</div>
+                  <div className="text-xs" style={{ color: "var(--text-secondary)", lineHeight: 1.4 }}>{r.route.split(" via ")[0]}</div>
+                  <div>
+                    <span className="font-mono text-xs" style={{ color: (["#34d399", "#fbbf24", "#f97316", "#f87171"] as const)[r.complexity - 1] }}>
+                      {"●".repeat(r.complexity)}{"○".repeat(4 - r.complexity)}
+                    </span>
+                    <span className="font-mono text-[10px] ml-2" style={{ color: "var(--text-muted)" }}>{r.months[0]}–{r.months[1]}mo</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
+  /* Step 2 — product details */
+  if (step === 2) return (
+    <div className="max-w-2xl space-y-5">
+      <button onClick={() => setStep(1)} className="flex items-center gap-2 font-mono text-[11px] tracking-widest uppercase"
+        style={{ color: "var(--text-muted)" }}>
+        <svg width="11" height="11" viewBox="0 0 11 11" fill="none">
+          <path d="M9 5.5H2M5 2.5L2 5.5L5 8.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+        Back to type selection
+      </button>
+
+      <div className="card p-6 sm:p-8">
+        {selectedType && (
+          <div className="flex items-center gap-3 mb-6 pb-6 border-b" style={{ borderColor: "var(--border)" }}>
+            <div className="w-10 h-10 rounded-xl flex items-center justify-center font-mono font-bold text-sm flex-shrink-0"
+              style={{
+                backgroundColor: INNOVATION_TYPES.find(t => t.id === selectedType)!.color + "15",
+                border: `1px solid ${INNOVATION_TYPES.find(t => t.id === selectedType)!.color}40`,
+                color: INNOVATION_TYPES.find(t => t.id === selectedType)!.color,
+              }}>
+              {INNOVATION_TYPES.find(t => t.id === selectedType)!.icon}
             </div>
             <div>
-              <label className="label block mb-1.5">Category</label>
-              <select value={category} onChange={(e) => setCategory(e.target.value)} className="input">
-                {["Systems", "Propulsion", "Structures", "Avionics", "Maintenance", "Cabin", "Software"].map((c) => (
-                  <option key={c} value={c}>{c}</option>
-                ))}
-              </select>
+              <div className="font-semibold text-sm" style={{ color: "var(--text-primary)" }}>
+                {INNOVATION_TYPES.find(t => t.id === selectedType)!.label}
+              </div>
+              <div className="text-xs mt-0.5" style={{ color: "var(--text-muted)" }}>
+                Selected type · {REGULATION_MAP[selectedType].route.split(" via ")[0]}
+              </div>
             </div>
+          </div>
+        )}
+
+        <h2 className="font-display text-xl font-bold mb-1" style={{ color: "var(--text-primary)" }}>
+          Describe your product
+        </h2>
+        <p className="text-sm mb-6" style={{ color: "var(--text-secondary)" }}>
+          This helps the Copilot contextualise the regulatory mapping and pre-fill your workspace.
+        </p>
+
+        <div className="space-y-4">
+          <div>
+            <label className="label block mb-1.5">Product / project name <span style={{ color: "#f87171" }}>*</span></label>
+            <input value={productName} onChange={e => setProductName(e.target.value)}
+              placeholder="e.g. HydroFuel LH2 Tank System v1" className="input" />
           </div>
           <div>
-            <label className="label block mb-1.5">Title</label>
-            <input value={title} onChange={(e) => setTitle(e.target.value)}
-              placeholder="Description of the requirement..." className="input" />
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="label block mb-1.5">Owner</label>
-              <input value={owner} onChange={(e) => setOwner(e.target.value)}
-                placeholder="Name of responsible person" className="input" />
-            </div>
-            <div>
-              <label className="label block mb-1.5">Priority</label>
-              <select value={priority} onChange={(e) => setPriority(e.target.value as Priority)} className="input">
-                <option value="medium">Medium</option>
-                <option value="high">High</option>
-                <option value="critical">Critical</option>
-              </select>
-            </div>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="label block mb-1.5">Due date</label>
-              <input type="date" value={due} onChange={(e) => setDue(e.target.value)} className="input" />
-            </div>
-            <div>
-              <label className="label block mb-1.5">Evidence items required</label>
-              <input type="number" min={1} max={50} value={required}
-                onChange={(e) => setRequired(Number(e.target.value))} className="input" />
-            </div>
+            <label className="label block mb-1.5">Brief description <span style={{ color: "#f87171" }}>*</span></label>
+            <textarea value={productDesc} onChange={e => setProductDesc(e.target.value)}
+              placeholder="What does it do, who uses it, and what is the application context? (e.g. 350-bar hydrogen storage for regional aircraft, integrated into the fuselage belly compartment)"
+              className="input resize-none" rows={4} />
           </div>
         </div>
 
-        <div className="px-5 sm:px-6 py-3 sm:py-4 border-t flex flex-col-reverse sm:flex-row sm:justify-end gap-2 flex-shrink-0"
-          style={{ borderColor: "var(--border)", backgroundColor: "var(--bg-secondary)" }}>
-          <button onClick={onClose} className="btn btn-ghost justify-center">Cancel</button>
-          <button onClick={submit} disabled={!valid} className="btn justify-center"
+        <div className="mt-6 pt-6 border-t flex flex-col-reverse sm:flex-row sm:justify-between gap-3" style={{ borderColor: "var(--border)" }}>
+          <button onClick={() => setStep(1)} className="btn btn-ghost justify-center">Back</button>
+          <button
+            onClick={runAnalysis}
+            disabled={!productName.trim() || !productDesc.trim()}
+            className="btn justify-center"
             style={{
               color: "white",
-              background: valid ? `linear-gradient(135deg, ${tool.accent}, #0284c7)` : "var(--bg-secondary)",
-              border: `1px solid ${valid ? tool.accentBorder : "var(--border)"}`,
-              opacity: valid ? 1 : 0.5,
+              background: productName.trim() && productDesc.trim() ? `linear-gradient(135deg, ${tool.accent}, #0284c7)` : "var(--bg-secondary)",
+              border: `1px solid ${productName.trim() && productDesc.trim() ? tool.accentBorder : "var(--border)"}`,
+              opacity: productName.trim() && productDesc.trim() ? 1 : 0.4,
+              padding: "11px 28px",
             }}>
-            Create requirement
+            Analyse regulatory path
+            <svg width="13" height="13" viewBox="0 0 13 13" fill="none">
+              <path d="M2 6.5H11M7.5 3L11 6.5L7.5 10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
           </button>
         </div>
       </div>
     </div>
   );
+
+  /* Analysis loading */
+  if (analysisLoading) return (
+    <div className="card p-12 flex flex-col items-center justify-center min-h-[360px] text-center">
+      <div className="w-16 h-16 rounded-2xl flex items-center justify-center mb-6 relative"
+        style={{ backgroundColor: tool.accentSoft, border: `1px solid ${tool.accentBorder}` }}>
+        <svg width="28" height="28" viewBox="0 0 28 28" fill="none" className="animate-spin" style={{ animationDuration: "1.5s" }}>
+          <circle cx="14" cy="14" r="11" stroke={tool.accentBorder} strokeWidth="2" />
+          <path d="M14 3C18.97 3 23.12 6.15 24.7 10.5" stroke={tool.accent} strokeWidth="2.5" strokeLinecap="round" />
+        </svg>
+      </div>
+      <div className="font-display text-xl font-bold mb-2" style={{ color: "var(--text-primary)" }}>
+        Analysing regulatory landscape
+      </div>
+      <div className="font-mono text-sm animate-pulse" style={{ color: tool.accent }}>
+        {analysisStatus}
+      </div>
+    </div>
+  );
+
+  /* Step 3 — results */
+  if (step === 3 && regulation && selectedType) return (
+    <div className="space-y-5">
+      {/* Result header */}
+      <div className="card p-5 sm:p-7 relative overflow-hidden">
+        <div className="absolute top-0 left-0 right-0 h-px"
+          style={{ background: `linear-gradient(90deg, transparent, ${tool.accent}, transparent)` }} />
+        <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4 mb-6">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2 mb-3 flex-wrap">
+              <span className="font-mono text-[10px] tracking-widest uppercase px-2.5 py-1 rounded border"
+                style={{ color: "#34d399", borderColor: "rgba(52,211,153,0.3)", backgroundColor: "rgba(52,211,153,0.08)" }}>
+                ✓ Route identified
+              </span>
+              <ComplexityBadge n={regulation.complexity} />
+            </div>
+            <h2 className="font-display text-2xl sm:text-3xl font-bold mb-1" style={{ color: "var(--text-primary)" }}>
+              {productName || regulation.label}
+            </h2>
+            <p className="text-sm" style={{ color: "var(--text-secondary)" }}>{productDesc || regulation.description}</p>
+          </div>
+          <div className="flex items-center gap-2 flex-shrink-0">
+            <button onClick={() => { setStep(2); }} className="btn btn-ghost text-xs">
+              Edit product
+            </button>
+          </div>
+        </div>
+
+        <div className="grid md:grid-cols-2 gap-5">
+          {/* Left: regulations & standards */}
+          <div className="space-y-4">
+            <div>
+              <div className="label mb-2">Primary regulations</div>
+              <div className="space-y-1.5">
+                {regulation.primary.map((r, i) => (
+                  <div key={i} className="flex items-center gap-2.5 text-sm">
+                    <div className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ backgroundColor: tool.accent }} />
+                    <span style={{ color: "var(--text-primary)", fontWeight: 500 }}>{r}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div>
+              <div className="label mb-2">Applicable standards</div>
+              <div className="flex flex-wrap gap-1.5">
+                {regulation.standards.map((s, i) => (
+                  <span key={i} className="font-mono text-[10px] tracking-wide px-2 py-1 rounded border"
+                    style={{ color: "var(--text-secondary)", borderColor: "var(--border)", backgroundColor: "var(--bg-secondary)" }}>
+                    {s}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Right: route, timeline, cost */}
+          <div className="space-y-3">
+            <div className="rounded-xl p-4" style={{ backgroundColor: "var(--bg-secondary)", border: "1px solid var(--border)" }}>
+              <div className="label mb-1.5">Certification route</div>
+              <div className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>{regulation.route}</div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-xl p-4" style={{ backgroundColor: "var(--bg-secondary)", border: "1px solid var(--border)" }}>
+                <div className="label mb-1">Timeline estimate</div>
+                <div className="font-mono text-xl font-bold" style={{ color: tool.accent }}>{regulation.months[0]}–{regulation.months[1]}</div>
+                <div className="font-mono text-[10px]" style={{ color: "var(--text-muted)" }}>months</div>
+              </div>
+              <div className="rounded-xl p-4" style={{ backgroundColor: "var(--bg-secondary)", border: "1px solid var(--border)" }}>
+                <div className="label mb-1">Cost estimate</div>
+                <div className="font-display text-base font-bold" style={{ color: "#fbbf24" }}>{regulation.cost}</div>
+                <div className="font-mono text-[10px]" style={{ color: "var(--text-muted)" }}>total program</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Required artifacts */}
+      <div className="card overflow-hidden">
+        <div className="px-5 sm:px-6 py-4 border-b flex items-center justify-between" style={{ borderColor: "var(--border)" }}>
+          <div>
+            <span className="label">Required certification artifacts</span>
+            <div className="text-xs mt-0.5" style={{ color: "var(--text-muted)" }}>
+              {regulation.artifacts.length} evidence items required for this route — pre-loaded in Gap Analysis
+            </div>
+          </div>
+          <span className="font-mono text-xs px-2 py-1 rounded border"
+            style={{ color: "#f87171", borderColor: "rgba(248,113,113,0.3)", backgroundColor: "rgba(248,113,113,0.08)" }}>
+            {regulation.artifacts.length} required
+          </span>
+        </div>
+        <div className="divide-y" style={{ borderColor: "var(--border)" }}>
+          {regulation.artifacts.map((a, i) => (
+            <div key={i} className="px-5 sm:px-6 py-3.5 flex items-center gap-3">
+              <div className="w-6 h-6 rounded flex items-center justify-center flex-shrink-0 font-mono text-[10px]"
+                style={{ backgroundColor: "rgba(248,113,113,0.1)", color: "#f87171", border: "1px solid rgba(248,113,113,0.2)" }}>
+                ✗
+              </div>
+              <span className="text-sm" style={{ color: "var(--text-primary)" }}>{a}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* CTAs */}
+      <div className="grid sm:grid-cols-3 gap-3">
+        {[
+          { label: "Open Gap Analysis →", desc: "Track which artifacts you have vs. need", action: onGoToGaps, accent: true },
+          { label: "View Roadmap →", desc: "Phase-by-phase timeline with milestones", action: onGoToRoadmap, accent: false },
+          { label: "Run Readiness Scan →", desc: "Score your current certification readiness", action: onGoToReadiness, accent: false },
+        ].map((c) => (
+          <button key={c.label} onClick={c.action}
+            className="card p-4 text-left hover:border-[var(--border-bright)] transition-colors group"
+            style={{ border: c.accent ? `1px solid ${tool.accentBorder}` : undefined }}>
+            <div className="font-semibold text-sm mb-1 group-hover:underline" style={{ color: c.accent ? tool.accent : "var(--text-primary)" }}>
+              {c.label}
+            </div>
+            <div className="text-xs" style={{ color: "var(--text-muted)" }}>{c.desc}</div>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+
+  return null;
 }
 
-/* ============== Stat Card ============== */
+/* ═══════════════════════ READINESS SCAN TAB ═══════════════════════ */
 
-function StatCard({ label, value, hint, color, big }: {
-  label: string;
-  value: number | string;
-  hint?: string;
-  color?: string;
-  big?: boolean;
+function ReadinessScanTab({
+  answers, setAnswers, score,
+}: {
+  answers: Record<string, ReadinessAnswer>;
+  setAnswers: (v: Record<string, ReadinessAnswer> | ((p: Record<string, ReadinessAnswer>) => Record<string, ReadinessAnswer>)) => void;
+  score: number | null;
 }) {
+  const answeredCount = Object.values(answers).filter(Boolean).length;
+  const totalCount = READINESS_QUESTIONS.length;
+
+  const categoryScores = useMemo(() => {
+    return SCAN_CATEGORIES.map(cat => {
+      const qs = READINESS_QUESTIONS.filter(q => q.cat === cat);
+      const maxW = qs.reduce((a, q) => a + q.w * 2, 0);
+      const achieved = qs.reduce((a, q) => {
+        const ans = answers[q.id];
+        if (ans === "yes") return a + q.w * 2;
+        if (ans === "partial") return a + q.w;
+        return a;
+      }, 0);
+      const answeredInCat = qs.filter(q => answers[q.id]).length;
+      const pct = answeredInCat > 0 ? Math.round((achieved / maxW) * 100) : null;
+      return { cat, pct, answeredInCat, totalInCat: qs.length };
+    });
+  }, [answers]);
+
+  const topGaps = useMemo(() => {
+    return READINESS_QUESTIONS
+      .filter(q => answers[q.id] === "no" || answers[q.id] === "partial")
+      .sort((a, b) => {
+        const aScore = answers[a.id] === "no" ? 0 : 1;
+        const bScore = answers[b.id] === "no" ? 0 : 1;
+        if (aScore !== bScore) return aScore - bScore;
+        return b.w - a.w;
+      })
+      .slice(0, 3);
+  }, [answers]);
+
+  function answer(id: string, val: ReadinessAnswer) {
+    setAnswers(prev => ({ ...prev, [id]: val }));
+  }
+
+  const scoreColor = score === null ? tool.accent : score >= 70 ? "#34d399" : score >= 40 ? "#fbbf24" : "#f87171";
+
   return (
-    <div className="card p-4">
-      <div className="label mb-2">{label}</div>
-      <div className={`font-mono font-bold mb-1 ${big ? "text-3xl" : "text-2xl"}`}
-        style={{ color: color || "var(--text-primary)" }}>
-        {value}
+    <div className="space-y-5">
+      {/* Score header */}
+      <div className="card p-5 sm:p-7">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+          <div>
+            <h2 className="font-display text-xl font-bold mb-1" style={{ color: "var(--text-primary)" }}>
+              Certification Readiness Scan
+            </h2>
+            <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
+              Answer 20 questions across 5 categories. The Copilot scores your readiness and identifies the top gaps to close.
+            </p>
+          </div>
+          <div className="text-center flex-shrink-0">
+            <div className="font-display text-5xl font-extrabold leading-none mb-1"
+              style={{ color: score !== null ? scoreColor : "var(--text-muted)" }}>
+              {score !== null ? `${score}%` : "—"}
+            </div>
+            <div className="font-mono text-[10px] tracking-widest uppercase" style={{ color: "var(--text-muted)" }}>
+              {answeredCount}/{totalCount} answered
+            </div>
+          </div>
+        </div>
+
+        {/* Progress bar */}
+        <div className="h-2 rounded-full overflow-hidden mb-5" style={{ backgroundColor: "var(--bg-secondary)" }}>
+          <div className="h-full rounded-full transition-all duration-500"
+            style={{ width: `${(answeredCount / totalCount) * 100}%`, backgroundColor: tool.accent }} />
+        </div>
+
+        {/* Category breakdown */}
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+          {categoryScores.map(({ cat, pct, answeredInCat, totalInCat }) => {
+            const catColor = pct === null ? "var(--text-muted)" : pct >= 70 ? "#34d399" : pct >= 40 ? "#fbbf24" : "#f87171";
+            return (
+              <div key={cat} className="rounded-xl p-3" style={{ backgroundColor: "var(--bg-secondary)", border: "1px solid var(--border)" }}>
+                <div className="label mb-1.5 truncate">{cat}</div>
+                <div className="font-mono text-lg font-bold" style={{ color: catColor }}>
+                  {pct !== null ? `${pct}%` : "—"}
+                </div>
+                <div className="font-mono text-[10px] mt-1" style={{ color: "var(--text-muted)" }}>
+                  {answeredInCat}/{totalInCat} done
+                </div>
+              </div>
+            );
+          })}
+        </div>
       </div>
-      {hint && (
-        <div className="text-xs" style={{ color: "var(--text-muted)" }}>
-          {hint}
+
+      {/* Top gaps */}
+      {topGaps.length > 0 && (
+        <div className="card overflow-hidden">
+          <div className="px-5 py-4 border-b" style={{ borderColor: "var(--border)" }}>
+            <span className="label">Top {topGaps.length} gaps to close</span>
+          </div>
+          <div className="divide-y" style={{ borderColor: "var(--border)" }}>
+            {topGaps.map((q, i) => (
+              <div key={q.id} className="px-5 py-4 flex items-start gap-3">
+                <div className="font-mono text-xs font-bold flex-shrink-0 w-5 mt-0.5" style={{ color: "#f87171" }}>
+                  {i + 1}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm mb-1" style={{ color: "var(--text-primary)" }}>{q.q}</div>
+                  <div className="flex items-center gap-3">
+                    <span className="label">{q.cat}</span>
+                    <span className="font-mono text-[10px] px-1.5 py-0.5 rounded"
+                      style={{
+                        color: answers[q.id] === "no" ? "#f87171" : "#fbbf24",
+                        backgroundColor: answers[q.id] === "no" ? "rgba(248,113,113,0.1)" : "rgba(251,191,36,0.1)",
+                      }}>
+                      {answers[q.id] === "no" ? "Not done" : "Partial"}
+                    </span>
+                    <span className="label">Priority weight: {q.w}/4</span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       )}
+
+      {/* Questions by category */}
+      {SCAN_CATEGORIES.map(cat => {
+        const qs = READINESS_QUESTIONS.filter(q => q.cat === cat);
+        return (
+          <div key={cat} className="card overflow-hidden">
+            <div className="px-5 py-4 border-b flex items-center justify-between" style={{ borderColor: "var(--border)", backgroundColor: "var(--bg-secondary)" }}>
+              <span className="font-semibold text-sm" style={{ color: "var(--text-primary)" }}>{cat}</span>
+              <span className="label">{qs.filter(q => answers[q.id]).length}/{qs.length} answered</span>
+            </div>
+            <div className="divide-y" style={{ borderColor: "var(--border)" }}>
+              {qs.map((q) => {
+                const ans = answers[q.id];
+                return (
+                  <div key={q.id} className="px-4 sm:px-5 py-4 flex flex-col sm:flex-row sm:items-center gap-3">
+                    <div className="flex-1 min-w-0">
+                      <div className="text-sm" style={{ color: "var(--text-primary)", lineHeight: 1.5 }}>{q.q}</div>
+                      <div className="mt-1">
+                        <span className="label">Weight: {q.w}/4</span>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 flex-shrink-0">
+                      {(["yes", "partial", "no"] as ReadinessAnswer[]).map(v => {
+                        const isActive = ans === v;
+                        const cfg = {
+                          yes: { label: "Yes", color: "#34d399", bg: "rgba(52,211,153,0.1)", border: "rgba(52,211,153,0.3)" },
+                          partial: { label: "Partial", color: "#fbbf24", bg: "rgba(251,191,36,0.1)", border: "rgba(251,191,36,0.3)" },
+                          no: { label: "No", color: "#f87171", bg: "rgba(248,113,113,0.1)", border: "rgba(248,113,113,0.3)" },
+                        }[v];
+                        return (
+                          <button key={v} onClick={() => answer(q.id, v)}
+                            className="px-3 py-1.5 rounded-lg font-mono text-[10px] tracking-widest uppercase transition-all"
+                            style={{
+                              color: isActive ? cfg.color : "var(--text-muted)",
+                              backgroundColor: isActive ? cfg.bg : "transparent",
+                              border: `1px solid ${isActive ? cfg.border : "var(--border)"}`,
+                              minHeight: 36,
+                            }}>
+                            {cfg.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }
 
-/* ============== Workspace Tab ============== */
+/* ═══════════════════════ GAP ANALYSIS TAB ═══════════════════════ */
 
-function WorkspaceTab({ filtered, search, setSearch, statusFilter, setStatusFilter, allRequirements, onOpenDrawer }: {
-  filtered: Requirement[];
-  search: string;
-  setSearch: (v: string) => void;
-  statusFilter: Status | "all";
-  setStatusFilter: (v: Status | "all") => void;
-  allRequirements: Requirement[];
-  onOpenDrawer: (r: Requirement) => void;
+function GapAnalysisTab({
+  items, setItems, regulation, selectedType, toast,
+}: {
+  items: GapItem[];
+  setItems: (v: GapItem[] | ((p: GapItem[]) => GapItem[])) => void;
+  regulation: RegEntry | null;
+  selectedType: InnovationType | null;
+  toast: (title: string, opts?: { type?: "success" | "error" | "info"; description?: string }) => void;
 }) {
+  const [adding, setAdding] = useState(false);
+  const [newName, setNewName] = useState("");
+
+  function setStatus(id: string, status: GapStatus) {
+    setItems(prev => prev.map(i => i.id === id ? { ...i, status } : i));
+  }
+  function setNotes(id: string, notes: string) {
+    setItems(prev => prev.map(i => i.id === id ? { ...i, notes } : i));
+  }
+  function remove(id: string) {
+    setItems(prev => prev.filter(i => i.id !== id));
+  }
+  function add() {
+    if (!newName.trim()) return;
+    setItems(prev => [...prev, { id: `custom-${Date.now()}`, name: newName.trim(), status: "missing", notes: "" }]);
+    setNewName("");
+    setAdding(false);
+    toast("Artifact added", { type: "success" });
+  }
+
+  const present = items.filter(i => i.status === "present").length;
+  const partial = items.filter(i => i.status === "partial").length;
+  const missing = items.filter(i => i.status === "missing").length;
+  const pct = items.length > 0 ? Math.round((present + partial * 0.5) / items.length * 100) : 0;
+
+  if (items.length === 0) return (
+    <div className="card p-12 text-center">
+      <div className="w-16 h-16 rounded-2xl mx-auto flex items-center justify-center mb-5"
+        style={{ backgroundColor: tool.accentSoft, border: `1px solid ${tool.accentBorder}` }}>
+        <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+          <rect x="6" y="4" width="16" height="20" rx="2" stroke={tool.accent} strokeWidth="1.5" />
+          <path d="M10 10h8M10 14h8M10 18h5" stroke={tool.accent} strokeWidth="1.4" strokeLinecap="round" />
+        </svg>
+      </div>
+      <div className="font-display text-xl font-bold mb-2" style={{ color: "var(--text-primary)" }}>No artifacts loaded</div>
+      <div className="text-sm mb-6" style={{ color: "var(--text-secondary)" }}>
+        Complete the Navigator first — it will pre-populate your gap analysis with the required evidence artifacts.
+      </div>
+    </div>
+  );
+
   return (
-    <>
-      <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-5">
-        <div className="relative flex-1 min-w-0">
-          <svg width="14" height="14" viewBox="0 0 14 14" fill="none"
-            className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-            style={{ color: "var(--text-muted)" }}>
-            <circle cx="6" cy="6" r="4.5" stroke="currentColor" strokeWidth="1.5" />
-            <path d="M9.5 9.5L12 12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-          </svg>
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by ID or title..."
-            className="input pl-10"
-          />
+    <div className="space-y-5">
+      {/* Progress summary */}
+      <div className="card p-5 sm:p-6">
+        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-5">
+          <div>
+            <div className="label mb-1">Evidence readiness</div>
+            <div className="font-display text-4xl font-extrabold" style={{ color: pct >= 70 ? "#34d399" : pct >= 40 ? "#fbbf24" : "#f87171" }}>
+              {pct}%
+            </div>
+          </div>
+          <div className="flex gap-5">
+            {[
+              { label: "Present", count: present, color: "#34d399", icon: "✓" },
+              { label: "Partial", count: partial, color: "#fbbf24", icon: "~" },
+              { label: "Missing", count: missing, color: "#f87171", icon: "✗" },
+            ].map(({ label, count, color, icon }) => (
+              <div key={label} className="text-center">
+                <div className="font-mono text-2xl font-bold" style={{ color }}>{count}</div>
+                <div className="label mt-0.5">{icon} {label}</div>
+              </div>
+            ))}
+          </div>
         </div>
-        <div className="flex items-center gap-1 p-1 rounded-lg border overflow-x-auto flex-shrink-0"
-          style={{ borderColor: "var(--border)", backgroundColor: "var(--bg-secondary)" }}>
-          {(["all", "compliant", "in-progress", "gap"] as const).map((s) => {
-            const count = s === "all" ? allRequirements.length : allRequirements.filter(r => r.status === s).length;
-            const isActive = statusFilter === s;
-            return (
-              <button key={s} onClick={() => setStatusFilter(s)}
-                className="px-2.5 sm:px-3 py-1.5 rounded font-mono text-[10px] tracking-widest uppercase transition-colors flex-shrink-0 whitespace-nowrap"
-                style={{
-                  color: isActive ? "var(--text-primary)" : "var(--text-muted)",
-                  backgroundColor: isActive ? "var(--bg-elevated)" : "transparent",
-                  minHeight: 36,
-                }}>
-                {s === "all" ? "All" : s === "in-progress" ? "Progress" : s} <span style={{ opacity: 0.6 }}>{count}</span>
-              </button>
-            );
-          })}
+        <div className="h-2.5 rounded-full overflow-hidden" style={{ backgroundColor: "var(--bg-secondary)" }}>
+          <div className="h-full rounded-full flex">
+            <div className="h-full transition-all duration-500" style={{ width: `${(present / items.length) * 100}%`, backgroundColor: "#34d399" }} />
+            <div className="h-full transition-all duration-500" style={{ width: `${(partial / items.length) * 100}%`, backgroundColor: "#fbbf24" }} />
+          </div>
         </div>
       </div>
 
+      {/* Artifact list */}
       <div className="card overflow-hidden">
-        <div className="overflow-x-auto">
-        <div className="min-w-[920px]">
-        <div className="grid grid-cols-12 px-5 py-3 border-b label"
-          style={{ borderColor: "var(--border)", backgroundColor: "var(--bg-secondary)" }}>
-          <div className="col-span-2">ID</div>
-          <div className="col-span-4">Requirement</div>
-          <div className="col-span-2">Owner · Due</div>
-          <div className="col-span-2">Evidence</div>
-          <div className="col-span-2 text-right">Status</div>
+        <div className="px-5 py-4 border-b flex items-center justify-between" style={{ borderColor: "var(--border)" }}>
+          <span className="label">
+            {regulation ? `Required artifacts — ${regulation.route.split(" via ")[0]}` : "Certification artifacts"}
+          </span>
+          <button onClick={() => setAdding(true)} className="btn btn-ghost text-xs">+ Add artifact</button>
         </div>
+
+        {adding && (
+          <div className="px-5 py-4 border-b flex gap-2" style={{ borderColor: "var(--border)", backgroundColor: "var(--bg-secondary)" }}>
+            <input autoFocus value={newName} onChange={e => setNewName(e.target.value)}
+              onKeyDown={e => { if (e.key === "Enter") add(); if (e.key === "Escape") setAdding(false); }}
+              placeholder="Artifact name…" className="input flex-1" />
+            <button onClick={add} className="btn btn-ghost flex-shrink-0">Add</button>
+            <button onClick={() => setAdding(false)} className="btn btn-ghost flex-shrink-0">Cancel</button>
+          </div>
+        )}
 
         <div className="divide-y" style={{ borderColor: "var(--border)" }}>
-          {filtered.map((req) => {
-            const s = statusConfig[req.status];
-            const p = priorityConfig[req.priority];
-            const pct = (req.evidence / req.required) * 100;
+          {items.map((item) => {
+            const statusCfg = {
+              present: { label: "Present", color: "#34d399", bg: "rgba(52,211,153,0.1)", border: "rgba(52,211,153,0.25)", icon: "✓" },
+              partial: { label: "Partial", color: "#fbbf24", bg: "rgba(251,191,36,0.1)", border: "rgba(251,191,36,0.25)", icon: "~" },
+              missing: { label: "Missing", color: "#f87171", bg: "rgba(248,113,113,0.1)", border: "rgba(248,113,113,0.25)", icon: "✗" },
+            }[item.status];
             return (
-              <button key={req.id} onClick={() => onOpenDrawer(req)}
-                className="w-full text-left grid grid-cols-12 items-center gap-2 px-5 py-4 transition-colors hover:bg-white/[0.03] cursor-pointer">
-                <div className="col-span-2 flex items-center gap-2">
-                  <span className="font-mono text-xs px-2 py-0.5 rounded border"
-                    style={{
-                      color: p.color,
-                      borderColor: `${p.color}33`,
-                      backgroundColor: `${p.color}10`,
-                    }}>
-                    {p.label}
-                  </span>
-                </div>
-                <div className="col-span-4">
-                  <div className="font-mono text-xs mb-0.5"
-                    style={{ color: tool.accent }}>{req.id}</div>
-                  <div className="text-sm" style={{ color: "var(--text-primary)" }}>
-                    {req.title}
+              <div key={item.id} className="px-5 py-4">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                  <div className="flex-1 min-w-0">
+                    <div className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>{item.name}</div>
                   </div>
-                  <div className="font-mono text-[10px] mt-0.5"
-                    style={{ color: "var(--text-faded)" }}>
-                    {req.category.toUpperCase()}
-                  </div>
-                </div>
-                <div className="col-span-2">
-                  <div className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                    {req.owner}
-                  </div>
-                  <div className="font-mono text-[10px]"
-                    style={{ color: "var(--text-muted)" }}>
-                    DUE {req.due}
-                  </div>
-                </div>
-                <div className="col-span-2">
-                  <div className="flex items-center gap-2 mb-1">
-                    <div className="flex-1 h-1.5 rounded-full"
-                      style={{ backgroundColor: "var(--bg-secondary)" }}>
-                      <div className="h-full rounded-full transition-all"
-                        style={{
-                          width: `${pct}%`,
-                          backgroundColor: pct === 100 ? "#34d399" : pct < 30 ? "#f87171" : "#fbbf24",
-                        }} />
-                    </div>
-                    <span className="font-mono text-[10px]"
-                      style={{ color: "var(--text-muted)" }}>
-                      {req.evidence}/{req.required}
-                    </span>
+                  <div className="flex items-center gap-1.5 flex-shrink-0">
+                    {(["present", "partial", "missing"] as GapStatus[]).map(s => {
+                      const cfg = {
+                        present: { icon: "✓", color: "#34d399", bg: "rgba(52,211,153,0.1)", border: "rgba(52,211,153,0.3)" },
+                        partial: { icon: "~", color: "#fbbf24", bg: "rgba(251,191,36,0.1)", border: "rgba(251,191,36,0.3)" },
+                        missing: { icon: "✗", color: "#f87171", bg: "rgba(248,113,113,0.1)", border: "rgba(248,113,113,0.3)" },
+                      }[s];
+                      return (
+                        <button key={s} onClick={() => setStatus(item.id, s)}
+                          className="w-8 h-8 rounded-lg flex items-center justify-center font-mono text-xs transition-all"
+                          style={{
+                            color: item.status === s ? cfg.color : "var(--text-muted)",
+                            backgroundColor: item.status === s ? cfg.bg : "transparent",
+                            border: `1px solid ${item.status === s ? cfg.border : "var(--border)"}`,
+                          }}>
+                          {cfg.icon}
+                        </button>
+                      );
+                    })}
+                    <button onClick={() => remove(item.id)} className="w-8 h-8 rounded-lg flex items-center justify-center"
+                      style={{ color: "var(--text-muted)", border: "1px solid transparent" }}>
+                      <svg width="11" height="11" viewBox="0 0 11 11" fill="none">
+                        <path d="M2 2L9 9M9 2L2 9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                      </svg>
+                    </button>
                   </div>
                 </div>
-                <div className="col-span-2 flex justify-end items-center gap-2">
-                  <span className="px-2 py-1 rounded font-mono text-[10px] tracking-widest uppercase"
-                    style={{ color: s.color, backgroundColor: s.bg }}>
-                    {s.label}
-                  </span>
-                  <svg width="11" height="11" viewBox="0 0 11 11" fill="none"
-                    style={{ color: "var(--text-muted)" }}>
-                    <path d="M3 2L7 5.5L3 9" stroke="currentColor"
-                      strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                </div>
-              </button>
+                {item.status === "partial" && (
+                  <input value={item.notes} onChange={e => setNotes(item.id, e.target.value)}
+                    placeholder="What's missing or incomplete?"
+                    className="input mt-2 text-xs" style={{ fontSize: 13 }} />
+                )}
+              </div>
             );
           })}
-          {filtered.length === 0 && (
-            <div className="px-5 py-10 text-center"
-              style={{ color: "var(--text-muted)" }}>
-              <div className="text-sm">No requirements match your filters.</div>
-            </div>
-          )}
-        </div>
-        </div>
         </div>
       </div>
-    </>
+    </div>
   );
 }
 
-/* ============== Chat Tab ============== */
+/* ═══════════════════════ ROADMAP TAB ═══════════════════════ */
 
-function ChatTab() {
-  const [messages, setMessages] = useState<ChatMsg[]>([
-    {
-      role: "assistant",
-      text: "Welkom in de Certification Copilot. Ik ben getraind op EASA CS-25, FAA Part 25, ICAO Annex 8 en je projectdocumentatie. Stel een vraag, of klik een suggestie hieronder.",
-      ts: Date.now(),
-    },
-  ]);
+function RoadmapTab({
+  regulation, expandedPhase, setExpandedPhase,
+}: {
+  regulation: RegEntry | null;
+  expandedPhase: string | null;
+  setExpandedPhase: (id: string | null) => void;
+}) {
+  const totalMonths = regulation ? regulation.months[1] : 38;
+
+  return (
+    <div className="space-y-4">
+      {/* Timeline bar */}
+      <div className="card p-5 sm:p-6 overflow-hidden">
+        <div className="flex items-center justify-between mb-5">
+          <div>
+            <span className="label">Digital Certification Roadmap</span>
+            <div className="text-xs mt-0.5" style={{ color: "var(--text-muted)" }}>
+              {regulation ? `${regulation.months[0]}–${regulation.months[1]} months · ${regulation.cost}` : "Generic aviation certification timeline · 38 months"}
+            </div>
+          </div>
+        </div>
+        <div className="overflow-x-auto pb-2">
+          <div style={{ minWidth: 500 }}>
+            <div className="flex gap-1 mb-2">
+              {ROADMAP_PHASES.map((p) => {
+                const widthPct = ((p.months[1] - p.months[0]) / totalMonths) * 100;
+                return (
+                  <button key={p.id} onClick={() => setExpandedPhase(expandedPhase === p.id ? null : p.id)}
+                    className="rounded-lg transition-all"
+                    style={{
+                      width: `${widthPct}%`,
+                      minWidth: 60,
+                      backgroundColor: expandedPhase === p.id ? p.color + "25" : p.color + "15",
+                      border: `1px solid ${p.color}${expandedPhase === p.id ? "60" : "30"}`,
+                      padding: "10px 10px 8px",
+                    }}>
+                    <div className="font-mono text-[9px] tracking-widest uppercase text-left"
+                      style={{ color: p.color }}>
+                      {p.months[0]}–{p.months[1]}mo
+                    </div>
+                    <div className="text-left text-[11px] font-semibold mt-1 leading-tight"
+                      style={{ color: "var(--text-primary)" }}>
+                      {p.name}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="flex gap-1">
+              {Array.from({ length: Math.ceil(totalMonths / 6) }, (_, i) => (
+                <div key={i} className="font-mono text-[10px] flex-shrink-0" style={{ color: "var(--text-muted)", minWidth: `${(6 / totalMonths) * 100}%` }}>
+                  {i * 6}m
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Phase cards */}
+      {ROADMAP_PHASES.map((p) => {
+        const isOpen = expandedPhase === p.id;
+        return (
+          <div key={p.id} className="card overflow-hidden">
+            <button
+              onClick={() => setExpandedPhase(isOpen ? null : p.id)}
+              className="w-full px-5 sm:px-6 py-4 flex items-center gap-4 text-left"
+              style={{ backgroundColor: isOpen ? "var(--bg-secondary)" : "transparent" }}>
+              <div className="w-10 h-10 rounded-xl flex items-center justify-center font-mono text-sm font-bold flex-shrink-0"
+                style={{ backgroundColor: p.color + "15", border: `1px solid ${p.color}40`, color: p.color }}>
+                {p.id.replace("p", "")}
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="font-semibold text-sm" style={{ color: "var(--text-primary)" }}>{p.name}</div>
+                <div className="flex items-center gap-3 mt-0.5">
+                  <span className="font-mono text-[10px]" style={{ color: p.color }}>Month {p.months[0]}–{p.months[1]}</span>
+                  <span className="label">{p.cost}</span>
+                  <span className="label">Effort: {p.effort}</span>
+                </div>
+              </div>
+              <svg width="12" height="12" viewBox="0 0 12 12" fill="none"
+                className="flex-shrink-0 transition-transform" style={{ color: "var(--text-muted)", transform: isOpen ? "rotate(180deg)" : "" }}>
+                <path d="M2 4L6 8L10 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+
+            {isOpen && (
+              <div className="px-5 sm:px-6 pb-6 border-t" style={{ borderColor: "var(--border)" }}>
+                <div className="grid md:grid-cols-2 gap-5 mt-5">
+                  <div>
+                    <div className="label mb-3">Key milestones</div>
+                    <div className="space-y-2">
+                      {p.milestones.map((m, i) => (
+                        <div key={i} className="flex items-start gap-2.5 text-sm">
+                          <div className="w-1.5 h-1.5 rounded-full mt-1.5 flex-shrink-0" style={{ backgroundColor: p.color }} />
+                          <span style={{ color: "var(--text-primary)" }}>{m}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="label mb-3">Deliverables</div>
+                    <div className="space-y-2">
+                      {p.deliverables.map((d, i) => (
+                        <div key={i} className="flex items-start gap-2.5 text-sm">
+                          <div className="w-5 h-5 rounded flex items-center justify-center flex-shrink-0 font-mono text-[10px]"
+                            style={{ backgroundColor: "rgba(52,211,153,0.1)", color: "#34d399", border: "1px solid rgba(52,211,153,0.2)" }}>
+                            ↗
+                          </div>
+                          <span style={{ color: "var(--text-secondary)" }}>{d}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ═══════════════════════ STAKEHOLDER TAB ═══════════════════════ */
+
+function StakeholderTab({ regulation }: { regulation: RegEntry | null }) {
+  const [filter, setFilter] = useState<string>("all");
+  const types = ["all", "authority", "lab", "notified", "consultant", "industry", "program"];
+  const filtered = filter === "all" ? STAKEHOLDERS : STAKEHOLDERS.filter(s => s.type === filter);
+
+  const priorityColors: Record<string, string> = {
+    critical: "#f87171",
+    high: "#fbbf24",
+    medium: "#38bdf8",
+    low: "#94a3b8",
+  };
+
+  return (
+    <div className="space-y-5">
+      <div className="card p-5 sm:p-6">
+        <h2 className="font-display text-xl font-bold mb-1" style={{ color: "var(--text-primary)" }}>Stakeholder Map</h2>
+        <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
+          Who needs to be involved — and when. Many innovators miss key stakeholders until it is too late.
+        </p>
+      </div>
+
+      <div className="flex items-center gap-1 p-1 rounded-lg border self-start overflow-x-auto"
+        style={{ borderColor: "var(--border)", backgroundColor: "var(--bg-secondary)" }}>
+        {types.map(t => (
+          <button key={t} onClick={() => setFilter(t)}
+            className="px-2.5 sm:px-3 py-1.5 rounded font-mono text-[10px] tracking-widest uppercase transition-colors flex-shrink-0"
+            style={{
+              color: filter === t ? "var(--text-primary)" : "var(--text-muted)",
+              backgroundColor: filter === t ? "var(--bg-elevated)" : "transparent",
+              minHeight: 32,
+            }}>
+            {t}
+          </button>
+        ))}
+      </div>
+
+      <div className="grid md:grid-cols-2 gap-3">
+        {filtered.map((s) => (
+          <div key={s.name} className="card p-5">
+            <div className="flex items-start justify-between gap-3 mb-3">
+              <div className="min-w-0 flex-1">
+                <div className="font-semibold text-sm mb-0.5" style={{ color: "var(--text-primary)" }}>{s.name}</div>
+                <div className="font-mono text-[10px] tracking-widest uppercase" style={{ color: "var(--text-muted)" }}>{s.type}</div>
+              </div>
+              <span className="font-mono text-[10px] px-2 py-1 rounded border flex-shrink-0 capitalize"
+                style={{ color: priorityColors[s.priority], borderColor: priorityColors[s.priority] + "40", backgroundColor: priorityColors[s.priority] + "10" }}>
+                {s.priority}
+              </span>
+            </div>
+            <p className="text-xs mb-3" style={{ color: "var(--text-secondary)", lineHeight: 1.55 }}>{s.desc}</p>
+            <div className="flex items-center gap-2">
+              <span className="label">When:</span>
+              <span className="font-mono text-[11px]" style={{ color: tool.accent }}>{s.phase}</span>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ═══════════════════════ DOCUMENTS TAB ═══════════════════════ */
+
+function DocumentsTab({
+  regulation,
+  toast,
+}: {
+  regulation: RegEntry | null;
+  toast: (title: string, opts?: { type?: "success" | "error" | "info"; description?: string }) => void;
+}) {
+  const [filter, setFilter] = useState("all");
+  const [generating, setGenerating] = useState<string | null>(null);
+  const cats = ["all", "Planning", "Safety", "Requirements", "Testing", "Organization"];
+  const filtered = filter === "all" ? DOC_TEMPLATES : DOC_TEMPLATES.filter(d => d.cat === filter);
+
+  function generate(doc: typeof DOC_TEMPLATES[0]) {
+    setGenerating(doc.id);
+    setTimeout(() => {
+      setGenerating(null);
+      toast(`Draft generated: ${doc.name}`, { type: "success", description: "First draft ready — review and adapt to your program." });
+    }, 1500);
+  }
+
+  const priorityColors: Record<string, string> = { critical: "#f87171", high: "#fbbf24", medium: "#38bdf8" };
+
+  return (
+    <div className="space-y-5">
+      <div className="card p-5 sm:p-6">
+        <h2 className="font-display text-xl font-bold mb-1" style={{ color: "var(--text-primary)" }}>Intelligent Document Generator</h2>
+        <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
+          Generate first-draft certification documents tailored to your program. Not a final product — but a 30–50% head start that takes hours off every document.
+        </p>
+      </div>
+
+      <div className="flex items-center gap-1 p-1 rounded-lg border self-start overflow-x-auto"
+        style={{ borderColor: "var(--border)", backgroundColor: "var(--bg-secondary)" }}>
+        {cats.map(c => (
+          <button key={c} onClick={() => setFilter(c)}
+            className="px-2.5 sm:px-3 py-1.5 rounded font-mono text-[10px] tracking-widest uppercase transition-colors flex-shrink-0"
+            style={{
+              color: filter === c ? "var(--text-primary)" : "var(--text-muted)",
+              backgroundColor: filter === c ? "var(--bg-elevated)" : "transparent",
+              minHeight: 32,
+            }}>
+            {c}
+          </button>
+        ))}
+      </div>
+
+      <div className="grid md:grid-cols-2 gap-3">
+        {filtered.map((doc) => (
+          <div key={doc.id} className="card p-5 flex flex-col gap-3">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2 mb-1 flex-wrap">
+                  <span className="font-semibold text-sm" style={{ color: "var(--text-primary)" }}>{doc.name}</span>
+                  <span className="font-mono text-[10px] px-1.5 py-0.5 rounded border capitalize"
+                    style={{ color: priorityColors[doc.priority], borderColor: priorityColors[doc.priority] + "40", backgroundColor: priorityColors[doc.priority] + "08" }}>
+                    {doc.priority}
+                  </span>
+                </div>
+                <div className="label">{doc.cat} · {doc.pages}</div>
+              </div>
+            </div>
+            <p className="text-xs flex-1" style={{ color: "var(--text-secondary)", lineHeight: 1.55 }}>{doc.desc}</p>
+            <button onClick={() => generate(doc)} disabled={generating === doc.id}
+              className="btn btn-ghost text-xs justify-center"
+              style={{ borderColor: "var(--border)" }}>
+              {generating === doc.id ? (
+                <span className="animate-pulse">Generating draft…</span>
+              ) : (
+                <>
+                  <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                    <path d="M6 1v10M2 7l4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                  Generate draft
+                </>
+              )}
+            </button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ═══════════════════════ AI COACH TAB ═══════════════════════ */
+
+function AIChatTab({
+  productName, selectedType, regulation,
+}: {
+  productName: string;
+  selectedType: InnovationType | null;
+  regulation: RegEntry | null;
+}) {
+  const [messages, setMessages] = useLocalStorage<ChatMessage[]>("certify-chat-v2", []);
   const [input, setInput] = useState("");
   const [thinking, setThinking] = useState(false);
   const [streaming, setStreaming] = useState(false);
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
-  }, [messages, thinking, streaming]);
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, thinking]);
 
-  async function send(query: string) {
-    if (!query.trim() || thinking || streaming) return;
-    const userMsg: ChatMsg = { role: "user", text: query, ts: Date.now() };
-    const newHistory = [...messages, userMsg];
-    setMessages(newHistory);
+  const suggestions = regulation ? [
+    `What are the biggest risks in certifying a ${regulation.label.toLowerCase()}?`,
+    `Explain DO-178C DAL levels in simple terms`,
+    `How does EASA handle AI in safety-critical functions?`,
+    `What is a Stage of Involvement (SOI) and when do they happen?`,
+    `Help me write an FHA introduction for my ${productName || "product"}`,
+  ] : [
+    "What is the difference between CS-25 and CS-23?",
+    "Explain the difference between TC, STC and ETSO",
+    "What is SORA methodology for drones?",
+    "How does EASA handle novel and complex aircraft?",
+    "What does a certification plan need to contain?",
+  ];
+
+  async function send(text?: string) {
+    const msg = (text || input).trim();
+    if (!msg) return;
     setInput("");
+    const newMessages: ChatMessage[] = [...messages, { role: "user", content: msg }];
+    setMessages(newMessages);
     setThinking(true);
 
     try {
@@ -583,332 +1513,192 @@ function ChatTab() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          messages: newHistory.map((m) => ({
-            role: m.role,
-            content: m.text,
-          })),
+          messages: newMessages,
+          context: {
+            productName,
+            innovationType: selectedType,
+            regulation: regulation?.route,
+            primaryRegs: regulation?.primary,
+          },
         }),
       });
 
-      if (!res.ok || !res.body) throw new Error("No response body");
-
+      if (!res.ok) throw new Error("API error");
       setThinking(false);
       setStreaming(true);
-      setMessages((m) => [...m, { role: "assistant", text: "", ts: Date.now() }]);
 
-      const reader = res.body.getReader();
+      const reader = res.body?.getReader();
       const decoder = new TextDecoder();
       let acc = "";
-      while (true) {
-        const { value, done } = await reader.read();
+
+      setMessages(prev => [...prev, { role: "assistant", content: "" }]);
+
+      while (reader) {
+        const { done, value } = await reader.read();
         if (done) break;
         acc += decoder.decode(value, { stream: true });
-        setMessages((m) => {
-          const copy = [...m];
-          copy[copy.length - 1] = { ...copy[copy.length - 1], text: acc };
-          return copy;
+        setMessages(prev => {
+          const upd = [...prev];
+          upd[upd.length - 1] = { role: "assistant", content: acc };
+          return upd;
         });
       }
       setStreaming(false);
-    } catch (err) {
+    } catch {
       setThinking(false);
       setStreaming(false);
-      setMessages((m) => [
-        ...m,
-        {
-          role: "assistant",
-          text: "Sorry, ik kon de AI niet bereiken. Fallback antwoord:\n\n" + getResponse(query),
-          ts: Date.now(),
-        },
-      ]);
+      setMessages(prev => [...prev, { role: "assistant", content: "Sorry — something went wrong. Please try again." }]);
     }
   }
 
   return (
-    <div className="card flex flex-col" style={{ height: "640px" }}>
-      <div className="px-5 py-3 border-b flex items-center justify-between"
-        style={{ borderColor: "var(--border)" }}>
-        <div className="flex items-center gap-3">
-          <div className="w-2 h-2 rounded-full animate-pulse-dot" style={{ backgroundColor: tool.accent }} />
-          <span className="label">AI Assistant — EASA · FAA · ICAO</span>
-        </div>
-        <span className="font-mono text-[10px]" style={{ color: "var(--text-muted)" }}>
-          gpt-4-turbo · 128k ctx
-        </span>
-      </div>
-
-      <div ref={scrollRef} className="flex-1 overflow-y-auto p-6 space-y-5">
-        {messages.map((msg, i) => (
-          <div key={i} className={`flex gap-3 animate-fade-up ${msg.role === "user" ? "flex-row-reverse" : ""}`}>
-            {msg.role === "assistant" && (
-              <div className="w-8 h-8 rounded-lg flex-shrink-0 flex items-center justify-center"
-                style={{ backgroundColor: tool.accentSoft, border: `1px solid ${tool.accentBorder}` }}>
-                <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-                  <path d="M7 1L11.5 11H2.5L7 1Z" fill={tool.accent} />
-                </svg>
-              </div>
-            )}
-            <div className={`max-w-2xl rounded-2xl px-4 py-3 text-sm`}
-              style={{
-                backgroundColor: msg.role === "user" ? tool.accentSoft : "var(--bg-secondary)",
-                color: "var(--text-primary)",
-                border: `1px solid ${msg.role === "user" ? tool.accentBorder : "var(--border)"}`,
-                whiteSpace: "pre-line",
-                lineHeight: 1.65,
-              }}>
-              {msg.text}
-            </div>
-          </div>
-        ))}
-
-        {thinking && (
-          <div className="flex gap-3 animate-fade-in">
-            <div className="w-8 h-8 rounded-lg flex-shrink-0 flex items-center justify-center"
+    <div className="flex flex-col gap-5">
+      {/* Intro */}
+      {messages.length === 0 && (
+        <div className="card p-5 sm:p-7">
+          <div className="flex items-center gap-3 mb-3">
+            <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
               style={{ backgroundColor: tool.accentSoft, border: `1px solid ${tool.accentBorder}` }}>
-              <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-                <path d="M7 1L11.5 11H2.5L7 1Z" fill={tool.accent} />
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                <path d="M9 2C12.866 2 16 5.134 16 9s-3.134 7-7 7-7-3.134-7-7 3.134-7 7-7z" stroke={tool.accent} strokeWidth="1.4" />
+                <path d="M9 8v5M9 6h.01" stroke={tool.accent} strokeWidth="1.6" strokeLinecap="round" />
               </svg>
             </div>
-            <div className="px-4 py-3 rounded-2xl flex items-center gap-2 text-sm"
-              style={{
-                backgroundColor: "var(--bg-secondary)",
-                border: "1px solid var(--border)",
-                color: "var(--text-muted)",
-              }}>
-              <div className="flex gap-1">
-                {[0, 1, 2].map((i) => (
-                  <div key={i} className="w-1.5 h-1.5 rounded-full"
-                    style={{
-                      backgroundColor: tool.accent,
-                      animation: `pulse-dot 1.2s ease-in-out ${i * 0.2}s infinite`,
-                    }} />
-                ))}
+            <div>
+              <div className="font-display text-lg font-bold" style={{ color: "var(--text-primary)" }}>AI Certification Coach</div>
+              <div className="text-xs" style={{ color: "var(--text-muted)" }}>
+                {regulation ? `Context loaded: ${regulation.label}` : "Ask anything about aviation certification"}
               </div>
-              <span>Analyzing regulations...</span>
             </div>
           </div>
-        )}
-      </div>
-
-      {messages.length === 1 && !thinking && (
-        <div className="px-5 pb-3">
-          <div className="label mb-2.5">Suggested prompts</div>
-          <div className="flex flex-wrap gap-2">
-            {suggestedPrompts.map((p) => (
-              <button key={p} onClick={() => send(p)}
-                className="px-3 py-1.5 rounded-full text-xs transition-colors"
-                style={{
-                  border: "1px solid var(--border)",
-                  color: "var(--text-secondary)",
-                  backgroundColor: "var(--bg-secondary)",
-                }}>
-                {p}
+          <p className="text-sm mb-5" style={{ color: "var(--text-secondary)", lineHeight: 1.65 }}>
+            Ask about regulations, certification processes, required analyses, or get help drafting document sections.
+            {regulation && ` Context from your Navigator (${regulation.route.split(" via ")[0]}) is included in every response.`}
+          </p>
+          <div className="grid sm:grid-cols-2 gap-2">
+            {suggestions.slice(0, 4).map((s, i) => (
+              <button key={i} onClick={() => send(s)}
+                className="text-left text-xs px-3 py-2.5 rounded-lg border transition-colors hover:border-[var(--border-bright)]"
+                style={{ borderColor: "var(--border)", color: "var(--text-secondary)", backgroundColor: "var(--bg-secondary)" }}>
+                {s}
               </button>
             ))}
           </div>
         </div>
       )}
 
-      <div className="p-4 border-t" style={{ borderColor: "var(--border)" }}>
-        <div className="flex gap-3">
-          <input
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && send(input)}
-            placeholder='Ask anything — "What documents are missing for CS-E.810?"'
-            className="input"
-            disabled={thinking || streaming}
-          />
-          <button onClick={() => send(input)}
-            disabled={thinking || streaming || !input.trim()}
-            className="btn"
-            style={{
-              color: "white",
-              background: thinking || streaming || !input.trim()
-                ? "var(--bg-secondary)"
-                : `linear-gradient(135deg, ${tool.accent}, #0284c7)`,
-              border: `1px solid ${thinking || streaming || !input.trim() ? "var(--border)" : tool.accentBorder}`,
-              opacity: thinking || streaming || !input.trim() ? 0.5 : 1,
-            }}>
-            Send
-            <svg width="13" height="13" viewBox="0 0 13 13" fill="none">
-              <path d="M2 6.5H11M7.5 3L11 6.5L7.5 10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
+      {/* Messages */}
+      {messages.length > 0 && (
+        <div className="card overflow-hidden">
+          <div className="divide-y" style={{ borderColor: "var(--border)" }}>
+            {messages.map((m, i) => (
+              <div key={i} className={`px-5 py-4 ${m.role === "user" ? "" : ""}`}
+                style={{ backgroundColor: m.role === "user" ? "var(--bg-secondary)" : "transparent" }}>
+                <div className="flex items-start gap-3">
+                  <div className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 font-mono text-xs font-bold"
+                    style={{
+                      backgroundColor: m.role === "user" ? "rgba(56,189,248,0.1)" : tool.accentSoft,
+                      border: `1px solid ${m.role === "user" ? "rgba(56,189,248,0.2)" : tool.accentBorder}`,
+                      color: m.role === "user" ? "#38bdf8" : tool.accent,
+                    }}>
+                    {m.role === "user" ? "You" : "AI"}
+                  </div>
+                  <div className="flex-1 min-w-0 pt-0.5 text-sm whitespace-pre-wrap" style={{ color: "var(--text-primary)", lineHeight: 1.65 }}>
+                    {m.content}
+                    {i === messages.length - 1 && streaming && (
+                      <span className="inline-block w-2 h-4 ml-0.5 rounded-sm animate-pulse" style={{ backgroundColor: tool.accent }} />
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
+            {thinking && (
+              <div className="px-5 py-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-7 h-7 rounded-lg flex items-center justify-center"
+                    style={{ backgroundColor: tool.accentSoft, border: `1px solid ${tool.accentBorder}` }}>
+                    <div className="flex gap-0.5">
+                      {[0, 1, 2].map(d => (
+                        <div key={d} className="w-1 h-1 rounded-full animate-bounce"
+                          style={{ backgroundColor: tool.accent, animationDelay: `${d * 0.12}s` }} />
+                      ))}
+                    </div>
+                  </div>
+                  <span className="text-sm" style={{ color: "var(--text-muted)" }}>Thinking…</span>
+                </div>
+              </div>
+            )}
+          </div>
+          <div ref={bottomRef} />
+        </div>
+      )}
+
+      {/* Quick suggestions (when chatting) */}
+      {messages.length > 0 && !thinking && !streaming && (
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          {suggestions.slice(0, 3).map((s, i) => (
+            <button key={i} onClick={() => send(s)}
+              className="text-xs px-3 py-2 rounded-lg border flex-shrink-0 transition-colors hover:border-[var(--border-bright)]"
+              style={{ borderColor: "var(--border)", color: "var(--text-muted)", backgroundColor: "var(--bg-secondary)" }}>
+              {s}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Input */}
+      <div className="flex gap-2">
+        <input value={input} onChange={e => setInput(e.target.value)}
+          onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
+          placeholder={regulation ? `Ask about ${regulation.label} certification…` : "Ask about aviation certification…"}
+          className="input flex-1" disabled={thinking || streaming} />
+        <button onClick={() => send()} disabled={!input.trim() || thinking || streaming}
+          className="btn flex-shrink-0"
+          style={{
+            color: "white",
+            background: input.trim() ? `linear-gradient(135deg, ${tool.accent}, #0284c7)` : "var(--bg-secondary)",
+            border: `1px solid ${input.trim() ? tool.accentBorder : "var(--border)"}`,
+            opacity: input.trim() ? 1 : 0.4,
+          }}>
+          Send
+        </button>
+      </div>
+
+      {messages.length > 0 && (
+        <div className="flex justify-end">
+          <button onClick={() => setMessages([])} className="btn btn-ghost text-xs"
+            style={{ color: "var(--text-muted)" }}>
+            Clear conversation
           </button>
         </div>
-        <div className="font-mono text-[10px] mt-2 flex items-center gap-2"
-          style={{ color: "var(--text-muted)" }}>
-          <span className="w-1 h-1 rounded-full"
-            style={{ backgroundColor: streaming ? tool.accent : "var(--text-muted)" }} />
-          {streaming ? "Streaming response..." : "Powered by OpenAI gpt-4o-mini · falls back to local knowledge"}
-        </div>
-      </div>
+      )}
     </div>
   );
 }
 
-/* ============== Upload Tab ============== */
+/* ═══════════════════════ HELPERS ═══════════════════════ */
 
-type UploadedDoc = {
-  id: string;
-  name: string;
-  size: string;
-  status: "parsing" | "ready" | "queued";
-  requirements: number;
-  type: string;
-};
-
-function UploadTab() {
-  const [docs, setDocs] = useState<UploadedDoc[]>([
-    { id: "1", name: "EASA-CS-25-Amendment-28.pdf", size: "12.4 MB", status: "ready", requirements: 142, type: "EASA" },
-    { id: "2", name: "Project-Type-Design-V3.pdf", size: "8.1 MB", status: "ready", requirements: 87, type: "INTERNAL" },
-    { id: "3", name: "FMEA-Propulsion-System.docx", size: "2.3 MB", status: "parsing", requirements: 0, type: "INTERNAL" },
-  ]);
-  const [dragOver, setDragOver] = useState(false);
-
-  function simulateUpload(name: string) {
-    const id = Math.random().toString(36).slice(2);
-    setDocs((d) => [
-      { id, name, size: "—", status: "queued", requirements: 0, type: "INTERNAL" },
-      ...d,
-    ]);
-    setTimeout(() => {
-      setDocs((d) => d.map((x) => x.id === id ? { ...x, status: "parsing", size: `${Math.floor(Math.random() * 12 + 1)}.${Math.floor(Math.random() * 9)} MB` } : x));
-    }, 800);
-    setTimeout(() => {
-      setDocs((d) => d.map((x) => x.id === id ? { ...x, status: "ready", requirements: Math.floor(Math.random() * 100 + 20) } : x));
-    }, 3500);
-  }
-
+function StatCard({ label, value, hint, color, big }: {
+  label: string; value: string | number; hint?: string; color?: string; big?: boolean;
+}) {
   return (
-    <div className="grid lg:grid-cols-3 gap-5">
-      {/* Drop zone */}
-      <div className="lg:col-span-2">
-        <div
-          onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
-          onDragLeave={() => setDragOver(false)}
-          onDrop={(e) => {
-            e.preventDefault();
-            setDragOver(false);
-            const files = Array.from(e.dataTransfer.files);
-            files.forEach((f) => simulateUpload(f.name));
-          }}
-          className="card p-12 flex flex-col items-center justify-center text-center transition-all"
-          style={{
-            borderStyle: "dashed",
-            borderColor: dragOver ? tool.accent : "var(--border-bright)",
-            backgroundColor: dragOver ? tool.accentSoft : "var(--bg-card)",
-            minHeight: 360,
-          }}
-        >
-          <div className="w-16 h-16 rounded-2xl flex items-center justify-center mb-5"
-            style={{ backgroundColor: tool.accentSoft, border: `1px solid ${tool.accentBorder}` }}>
-            <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
-              <path d="M14 4V18M8 10L14 4L20 10" stroke={tool.accent} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-              <path d="M5 22H23" stroke={tool.accent} strokeWidth="1.5" strokeLinecap="round" />
-            </svg>
-          </div>
-          <h3 className="font-display text-xl font-bold mb-2"
-            style={{ color: "var(--text-primary)" }}>
-            Upload Regulatory Documents
-          </h3>
-          <p className="text-sm max-w-md mb-6"
-            style={{ color: "var(--text-secondary)", lineHeight: 1.6 }}>
-            Drop PDFs, certification documents or EASA rules here. The AI will
-            parse them into actionable requirements and link them to your
-            workspace.
-          </p>
-          <button onClick={() => simulateUpload(`document-${Date.now()}.pdf`)}
-            className="btn"
-            style={{
-              color: "white",
-              background: `linear-gradient(135deg, ${tool.accent}, #0284c7)`,
-              border: `1px solid ${tool.accentBorder}`,
-              padding: "10px 20px",
-            }}>
-            Simulate file upload
-          </button>
-          <p className="font-mono text-[10px] tracking-widest mt-4 uppercase"
-            style={{ color: "var(--text-muted)" }}>
-            PDF · DOCX · XLSX — max 50MB per file
-          </p>
-        </div>
-
-        <div className="mt-5 grid grid-cols-3 gap-3">
-          {[
-            { label: "Total parsed", value: docs.filter(d => d.status === "ready").length },
-            { label: "Reqs extracted", value: docs.reduce((acc, d) => acc + d.requirements, 0) },
-            { label: "Currently parsing", value: docs.filter(d => d.status === "parsing").length },
-          ].map((s) => (
-            <div key={s.label} className="card p-4">
-              <div className="label mb-1.5">{s.label}</div>
-              <div className="font-mono text-xl font-bold"
-                style={{ color: "var(--text-primary)" }}>
-                {s.value}
-              </div>
-            </div>
-          ))}
-        </div>
+    <div className="card p-4">
+      <div className="label mb-2">{label}</div>
+      <div className={`font-mono font-bold mb-1 ${big ? "text-2xl" : "text-xl"}`} style={{ color: color || "var(--text-primary)" }}>
+        {value}
       </div>
-
-      {/* Uploaded queue */}
-      <div className="card overflow-hidden">
-        <div className="px-5 py-3 border-b" style={{ borderColor: "var(--border)" }}>
-          <span className="label">Document queue · {docs.length}</span>
-        </div>
-        <div className="divide-y" style={{ borderColor: "var(--border)" }}>
-          {docs.map((d) => (
-            <div key={d.id} className="px-5 py-4 flex items-start gap-3">
-              <div className="w-8 h-8 rounded-lg flex-shrink-0 flex items-center justify-center mt-0.5"
-                style={{
-                  backgroundColor: d.type === "EASA" ? "rgba(56,189,248,0.1)" : "rgba(251,191,36,0.1)",
-                  border: `1px solid ${d.type === "EASA" ? "rgba(56,189,248,0.2)" : "rgba(251,191,36,0.2)"}`,
-                }}>
-                <svg width="13" height="13" viewBox="0 0 13 13" fill="none">
-                  <path d="M3 1H8L11 4V12H3V1Z" stroke={d.type === "EASA" ? "#38bdf8" : "#fbbf24"}
-                    strokeWidth="1.3" strokeLinejoin="round" />
-                  <path d="M8 1V4H11" stroke={d.type === "EASA" ? "#38bdf8" : "#fbbf24"}
-                    strokeWidth="1.3" strokeLinejoin="round" />
-                </svg>
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="text-sm font-medium truncate" style={{ color: "var(--text-primary)" }}>
-                  {d.name}
-                </div>
-                <div className="font-mono text-[10px] mt-0.5 flex items-center gap-2"
-                  style={{ color: "var(--text-muted)" }}>
-                  <span>{d.size}</span>
-                  <span>·</span>
-                  <span>{d.type}</span>
-                  {d.status === "ready" && (
-                    <>
-                      <span>·</span>
-                      <span style={{ color: tool.accent }}>{d.requirements} reqs</span>
-                    </>
-                  )}
-                </div>
-                {d.status === "parsing" && (
-                  <div className="mt-2 h-1 rounded-full overflow-hidden"
-                    style={{ backgroundColor: "var(--bg-secondary)" }}>
-                    <div className="h-full rounded-full animate-pulse"
-                      style={{
-                        width: "60%",
-                        background: `linear-gradient(90deg, ${tool.accent}, transparent)`,
-                      }} />
-                  </div>
-                )}
-              </div>
-              <span className="px-2 py-0.5 rounded font-mono text-[10px] tracking-widest uppercase"
-                style={{
-                  color: d.status === "ready" ? "#34d399" : d.status === "parsing" ? "#fbbf24" : "var(--text-muted)",
-                  backgroundColor: d.status === "ready" ? "rgba(52,211,153,0.1)" : d.status === "parsing" ? "rgba(251,191,36,0.1)" : "var(--bg-secondary)",
-                }}>
-                {d.status}
-              </span>
-            </div>
-          ))}
-        </div>
-      </div>
+      {hint && <div className="text-xs leading-tight" style={{ color: "var(--text-muted)" }}>{hint}</div>}
     </div>
+  );
+}
+
+function ComplexityBadge({ n }: { n: 1 | 2 | 3 | 4 }) {
+  const labels = ["Low complexity", "Medium complexity", "High complexity", "Very high complexity"];
+  const colors = ["#34d399", "#fbbf24", "#f97316", "#f87171"];
+  return (
+    <span className="font-mono text-[10px] tracking-widest uppercase px-2.5 py-1.5 rounded-lg border flex items-center gap-1.5"
+      style={{ color: colors[n - 1], borderColor: colors[n - 1] + "40", backgroundColor: colors[n - 1] + "10" }}>
+      {"●".repeat(n)}{"○".repeat(4 - n)} {labels[n - 1]}
+    </span>
   );
 }

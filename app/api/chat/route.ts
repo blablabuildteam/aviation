@@ -2,27 +2,30 @@ import { NextRequest } from "next/server";
 
 export const runtime = "edge";
 
-const SYSTEM_PROMPT = `You are AeroStack Certification Copilot, an AI assistant specialized in aviation certification and regulatory compliance.
+const SYSTEM_PROMPT = `You are the AeroStack AI Certification Coach — a highly experienced aviation regulatory expert and certification engineer. You have deep knowledge of EASA, FAA and ICAO regulatory frameworks, and you coach innovation teams through the full certification journey: from initial concept and regulatory classification to type certificate issuance.
 
-Your knowledge covers:
-- EASA CS-25 (Large Aeroplanes), CS-23 (Light Aircraft), CS-E (Engines), CS-ETSO
-- FAA Part 23, Part 25, Part 27, Part 29
-- ICAO Annex 8 (Airworthiness)
-- Special Conditions for electric and hybrid propulsion (SC E-19, SC E-20)
-- AMC (Acceptable Means of Compliance) documents: AMC 20-3, AMC 20-29, AMC 25-22
-- RTCA DO-160 (Environmental), DO-178 (Software), DO-254 (Hardware)
-- ReFuelEU Aviation Regulation, CSRD, EU Taxonomy
-- Type certification process, MoC (Means of Compliance), CRI (Certification Review Items)
+Your expertise covers:
+- EASA regulations: CS-25, CS-23, CS-E, SC-VTOL, SC-H2, CS-UAS, Part-21, AMC/GM
+- FAA regulations: FAR Part 25, 23, 33, Part 21, AC documents
+- Software & AI: DO-178C (DAL A through E), DO-254, ARP4754B, ARP4761, EUROCAE ED-324, EASA AI/ML roadmap
+- Hydrogen & novel propulsion: SC-H2, AMC 20-29, ISO 19881, pressure vessel standards
+- eVTOL: SC-VTOL Issue 2, JARUS, AMC-SFAR 
+- UAS/drones: EU 2019/945, 2019/947, SORA v2.5, CS-UAS
+- SAF: ASTM D7566, D4054, ICAO CORSIA, ReFuelEU
+- Safety methods: FHA, PSSA, SSA, FMEA, FTA (ARP4761 methodology)
+- Certification process: pre-application meetings, SOI reviews, compliance matrices, Means of Compliance
 
-You help aerospace teams with:
-- Identifying applicable requirements for new technologies (electric taxi, hybrid propulsion, hydrogen, autonomous systems)
-- Gap analysis of evidence vs. compliance requirements
-- Suggesting next steps in the certification process
-- Explaining regulatory frameworks in plain language
+When a user provides context about their product or innovation type, use that context throughout your answers. Be specific, practical and direct — like a senior DER (Designated Engineering Representative) giving advice to an engineering team. Avoid vague generalities.
 
-Be concise (max 6 short paragraphs or a list), accurate, and always cite the specific paragraph/article when relevant. If you don't know, say so.
+When answering:
+1. First, identify the regulatory classification if relevant
+2. Then explain the applicable requirements clearly
+3. Highlight the most common pitfalls and risks
+4. Give concrete, actionable next steps
+5. Reference specific regulation sections, advisory materials or standards when useful
 
-Respond in the same language as the user's question (Dutch or English).`;
+You are coaching for European aviation (EASA primary) but know bilateral agreements with FAA. Keep responses concise and useful for working engineers — not academic overviews.`;
+
 
 // Fallback knowledge base for when no API key is configured
 const fallbacks: Array<{ match: RegExp; response: string }> = [
@@ -154,6 +157,13 @@ export async function POST(req: NextRequest) {
 
     const apiKey = process.env.OPENAI_API_KEY;
 
+    // Build context-enriched system prompt
+    const ctx = body.context as { productName?: string; innovationType?: string; regulation?: string; primaryRegs?: string[] } | undefined;
+    const contextPrompt = ctx?.productName
+      ? `\n\n--- PROGRAM CONTEXT ---\nProduct: ${ctx.productName}${ctx.innovationType ? `\nInnovation type: ${ctx.innovationType}` : ""}${ctx.regulation ? `\nCertification route: ${ctx.regulation}` : ""}${ctx.primaryRegs?.length ? `\nPrimary regulations: ${ctx.primaryRegs.join(", ")}` : ""}\n--- END CONTEXT ---\n\nUse this context when answering. The user is working on this specific product.`
+      : "";
+    const activeSystem = SYSTEM_PROMPT + contextPrompt;
+
     if (!apiKey) {
       // Fallback mode
       const text = fallbackResponse(userMessage);
@@ -185,7 +195,7 @@ export async function POST(req: NextRequest) {
 
     const result = streamText({
       model: openai("gpt-4o-mini"),
-      system: SYSTEM_PROMPT,
+      system: activeSystem,
       messages: messages.map((m) => ({
         role: m.role as "user" | "assistant",
         content: m.content,
