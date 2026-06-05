@@ -561,18 +561,26 @@ function NavigatorTab({
             const isSelected = selectedType === t.id;
             return (
               <button key={t.id} onClick={() => setSelectedType(t.id)}
-                className="text-left p-4 rounded-xl border transition-all relative"
+                className="text-left p-4 rounded-xl border relative group"
                 style={{
-                  borderColor: isSelected ? t.color + "50" : "var(--border)",
-                  backgroundColor: isSelected ? t.color + "10" : "var(--bg-secondary)",
-                  boxShadow: isSelected ? `0 0 0 1px ${t.color}30` : "none",
+                  borderColor: isSelected ? t.color + "60" : "var(--border)",
+                  backgroundColor: isSelected ? t.color + "12" : "var(--bg-secondary)",
+                  boxShadow: isSelected ? `0 0 0 1px ${t.color}25, 0 8px 24px -8px ${t.color}30` : "none",
+                  transition: "border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease",
+                  transform: isSelected ? "translateY(-2px)" : "none",
                 }}>
-                <div className="font-mono text-lg font-bold mb-2" style={{ color: t.color }}>{t.icon}</div>
+                <div className="font-mono text-lg font-bold mb-2 transition-transform group-hover:scale-110 duration-150 origin-left"
+                  style={{ color: t.color }}>
+                  {t.icon}
+                </div>
                 <div className="font-semibold text-sm mb-1" style={{ color: "var(--text-primary)" }}>{t.label}</div>
                 <div className="text-xs leading-snug" style={{ color: "var(--text-muted)" }}>{t.desc}</div>
                 {isSelected && (
                   <div className="absolute top-2.5 right-2.5 w-2 h-2 rounded-full" style={{ backgroundColor: t.color }} />
                 )}
+                {/* Hover overlay */}
+                <div className="absolute inset-0 rounded-xl opacity-0 group-hover:opacity-100 transition-opacity duration-150 pointer-events-none"
+                  style={{ border: `1px solid ${t.color}30`, backgroundColor: t.color + "05" }} />
               </button>
             );
           })}
@@ -610,11 +618,15 @@ function NavigatorTab({
             {INNOVATION_TYPES.filter(t => t.id !== "custom").map((t) => {
               const r = REGULATION_MAP[t.id];
               return (
-                <div key={t.id} className="grid grid-cols-4 gap-2 px-5 py-3.5 items-start border-b last:border-0 cursor-pointer hover:bg-[var(--bg-secondary)] transition-colors"
+                <div key={t.id}
+                  className="grid grid-cols-4 gap-2 px-5 py-3.5 items-start border-b last:border-0 row-hover group"
                   style={{ borderColor: "var(--border)" }}
                   onClick={() => { setSelectedType(t.id); setStep(2); }}>
-                  <div>
-                    <span className="font-mono text-[11px] font-bold" style={{ color: t.color }}>{t.label}</span>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-[11px] font-bold transition-colors group-hover:text-white" style={{ color: t.color }}>{t.label}</span>
+                    <svg width="10" height="10" viewBox="0 0 10 10" fill="none" className="opacity-0 group-hover:opacity-100 transition-opacity" style={{ color: t.color }}>
+                      <path d="M2 5H8M5.5 2.5L8 5L5.5 7.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
                   </div>
                   <div className="text-xs" style={{ color: "var(--text-secondary)" }}>{r.primary[0]}</div>
                   <div className="text-xs" style={{ color: "var(--text-secondary)", lineHeight: 1.4 }}>{r.route.split(" via ")[0]}</div>
@@ -1013,13 +1025,17 @@ function ReadinessScanTab({
                         }[v];
                         return (
                           <button key={v} onClick={() => answer(q.id, v)}
-                            className="px-3 py-1.5 rounded-lg font-mono text-[10px] tracking-widest uppercase transition-all"
+                            className="px-3 py-1.5 rounded-lg font-mono text-[10px] tracking-widest uppercase"
                             style={{
                               color: isActive ? cfg.color : "var(--text-muted)",
                               backgroundColor: isActive ? cfg.bg : "transparent",
                               border: `1px solid ${isActive ? cfg.border : "var(--border)"}`,
                               minHeight: 36,
-                            }}>
+                              transition: "all 0.15s ease",
+                              transform: isActive ? "scale(1.05)" : "scale(1)",
+                            }}
+                            onMouseEnter={e => { if (!isActive) { const el = e.currentTarget; el.style.color = cfg.color; el.style.backgroundColor = cfg.bg; el.style.borderColor = cfg.border; } }}
+                            onMouseLeave={e => { if (!isActive) { const el = e.currentTarget; el.style.color = "var(--text-muted)"; el.style.backgroundColor = "transparent"; el.style.borderColor = "var(--border)"; } }}>
                             {cfg.label}
                           </button>
                         );
@@ -1152,21 +1168,27 @@ function GapAnalysisTab({
                   <div className="flex-1 min-w-0">
                     <div className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>{item.name}</div>
                   </div>
-                  <div className="flex items-center gap-1.5 flex-shrink-0">
+                    <div className="flex items-center gap-1.5 flex-shrink-0">
                     {(["present", "partial", "missing"] as GapStatus[]).map(s => {
                       const cfg = {
-                        present: { icon: "✓", color: "#34d399", bg: "rgba(52,211,153,0.1)", border: "rgba(52,211,153,0.3)" },
-                        partial: { icon: "~", color: "#fbbf24", bg: "rgba(251,191,36,0.1)", border: "rgba(251,191,36,0.3)" },
-                        missing: { icon: "✗", color: "#f87171", bg: "rgba(248,113,113,0.1)", border: "rgba(248,113,113,0.3)" },
+                        present: { icon: "✓", label: "Present", color: "#34d399", bg: "rgba(52,211,153,0.1)", border: "rgba(52,211,153,0.3)", hoverBg: "rgba(52,211,153,0.18)" },
+                        partial: { icon: "~", label: "Partial", color: "#fbbf24", bg: "rgba(251,191,36,0.1)", border: "rgba(251,191,36,0.3)", hoverBg: "rgba(251,191,36,0.18)" },
+                        missing: { icon: "✗", label: "Missing", color: "#f87171", bg: "rgba(248,113,113,0.1)", border: "rgba(248,113,113,0.3)", hoverBg: "rgba(248,113,113,0.18)" },
                       }[s];
+                      const isActive = item.status === s;
                       return (
                         <button key={s} onClick={() => setStatus(item.id, s)}
-                          className="w-8 h-8 rounded-lg flex items-center justify-center font-mono text-xs transition-all"
+                          title={cfg.label}
+                          className="w-9 h-9 rounded-lg flex items-center justify-center font-mono text-xs group/btn"
                           style={{
-                            color: item.status === s ? cfg.color : "var(--text-muted)",
-                            backgroundColor: item.status === s ? cfg.bg : "transparent",
-                            border: `1px solid ${item.status === s ? cfg.border : "var(--border)"}`,
-                          }}>
+                            color: isActive ? cfg.color : "var(--text-muted)",
+                            backgroundColor: isActive ? cfg.bg : "transparent",
+                            border: `1px solid ${isActive ? cfg.border : "var(--border)"}`,
+                            transition: "all 0.15s ease",
+                            transform: isActive ? "scale(1.08)" : "scale(1)",
+                          }}
+                          onMouseEnter={e => { if (!isActive) { (e.currentTarget as HTMLButtonElement).style.backgroundColor = cfg.bg; (e.currentTarget as HTMLButtonElement).style.color = cfg.color; (e.currentTarget as HTMLButtonElement).style.borderColor = cfg.border; } }}
+                          onMouseLeave={e => { if (!isActive) { (e.currentTarget as HTMLButtonElement).style.backgroundColor = "transparent"; (e.currentTarget as HTMLButtonElement).style.color = "var(--text-muted)"; (e.currentTarget as HTMLButtonElement).style.borderColor = "var(--border)"; } }}>
                           {cfg.icon}
                         </button>
                       );
@@ -1261,8 +1283,13 @@ function RoadmapTab({
           <div key={p.id} className="card overflow-hidden">
             <button
               onClick={() => setExpandedPhase(isOpen ? null : p.id)}
-              className="w-full px-5 sm:px-6 py-4 flex items-center gap-4 text-left"
-              style={{ backgroundColor: isOpen ? "var(--bg-secondary)" : "transparent" }}>
+              className="w-full px-5 sm:px-6 py-4 flex items-center gap-4 text-left group/phase"
+              style={{
+                backgroundColor: isOpen ? "var(--bg-secondary)" : "transparent",
+                transition: "background-color 0.15s ease",
+              }}
+              onMouseEnter={e => { if (!isOpen) (e.currentTarget as HTMLButtonElement).style.backgroundColor = "var(--bg-secondary)"; }}
+              onMouseLeave={e => { if (!isOpen) (e.currentTarget as HTMLButtonElement).style.backgroundColor = "transparent"; }}>
               <div className="w-10 h-10 rounded-xl flex items-center justify-center font-mono text-sm font-bold flex-shrink-0"
                 style={{ backgroundColor: p.color + "15", border: `1px solid ${p.color}40`, color: p.color }}>
                 {p.id.replace("p", "")}
@@ -1276,7 +1303,8 @@ function RoadmapTab({
                 </div>
               </div>
               <svg width="12" height="12" viewBox="0 0 12 12" fill="none"
-                className="flex-shrink-0 transition-transform" style={{ color: "var(--text-muted)", transform: isOpen ? "rotate(180deg)" : "" }}>
+                className="flex-shrink-0 transition-all duration-200"
+                style={{ color: "var(--text-muted)", transform: isOpen ? "rotate(180deg)" : "rotate(0deg)" }}>
                 <path d="M2 4L6 8L10 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             </button>

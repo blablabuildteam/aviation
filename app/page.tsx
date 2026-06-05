@@ -34,12 +34,21 @@ export default function HomePage() {
             <span className="hidden lg:inline-block label ml-2">Aviation Intelligence</span>
           </div>
           <div className="hidden md:flex items-center gap-6">
-            <a href="#tools" className="text-sm transition-colors"
-              style={{ color: "var(--text-secondary)" }}>Tools</a>
-            <a href="#why" className="text-sm transition-colors"
-              style={{ color: "var(--text-secondary)" }}>Why AeroStack</a>
-            <a href="#contact" className="text-sm transition-colors"
-              style={{ color: "var(--text-secondary)" }}>Contact</a>
+            <a href="#tools" className="text-sm transition-colors hover:text-[var(--text-primary)] relative group"
+              style={{ color: "var(--text-secondary)" }}>
+              Tools
+              <span className="absolute -bottom-0.5 left-0 w-0 h-px group-hover:w-full transition-all duration-200" style={{ backgroundColor: "var(--accent-blue)" }} />
+            </a>
+            <a href="#why" className="text-sm transition-colors hover:text-[var(--text-primary)] relative group"
+              style={{ color: "var(--text-secondary)" }}>
+              Why AeroStack
+              <span className="absolute -bottom-0.5 left-0 w-0 h-px group-hover:w-full transition-all duration-200" style={{ backgroundColor: "var(--accent-blue)" }} />
+            </a>
+            <a href="#contact" className="text-sm transition-colors hover:text-[var(--text-primary)] relative group"
+              style={{ color: "var(--text-secondary)" }}>
+              Contact
+              <span className="absolute -bottom-0.5 left-0 w-0 h-px group-hover:w-full transition-all duration-200" style={{ backgroundColor: "var(--accent-blue)" }} />
+            </a>
           </div>
           <div className="flex items-center gap-3 flex-shrink-0">
             <span className="hidden lg:inline-block font-mono text-[10px] tracking-widest"
@@ -181,7 +190,7 @@ export default function HomePage() {
               <Link
                 key={tool.id}
                 href={tool.href}
-                className="card card-hover group block p-5 sm:p-7 relative overflow-hidden animate-fade-up"
+                className="card card-hover group block p-5 sm:p-7 relative overflow-hidden animate-fade-up cursor-pointer"
                 style={{ animationDelay: `${i * 0.08}s` }}
               >
                 {/* Accent stripe */}
@@ -238,9 +247,9 @@ export default function HomePage() {
                   <span className="text-xs" style={{ color: "var(--text-muted)" }}>
                     {tool.audience[0]}
                   </span>
-                  <div className="flex items-center gap-1.5 text-sm font-medium group-hover:gap-2.5 transition-all"
+                  <div className="flex items-center gap-1.5 text-sm font-medium group-hover:gap-3 transition-all duration-200"
                     style={{ color: tool.accent }}>
-                    Open
+                    Open tool
                     <Arrow />
                   </div>
                 </div>
@@ -283,7 +292,7 @@ export default function HomePage() {
                 { k: "Scope 1, 2, 3", v: "GHG Protocol" },
                 { k: "Grid models", v: "DSO compatible" },
               ].map((it) => (
-                <div key={it.k} className="card p-4">
+                <div key={it.k} className="card p-4 card-hover">
                   <div className="label mb-1.5">{it.k}</div>
                   <div className="text-sm font-medium"
                     style={{ color: "var(--text-primary)" }}>
@@ -321,9 +330,15 @@ export default function HomePage() {
               <ul className="space-y-2.5">
                 {tools.map((t) => (
                   <li key={t.id}>
-                    <Link href={t.href} className="text-sm"
+                    <Link href={t.href}
+                      className="text-sm transition-colors hover:text-[var(--text-primary)] group flex items-center gap-1.5"
                       style={{ color: "var(--text-secondary)" }}>
                       {t.name}
+                      <svg width="9" height="9" viewBox="0 0 10 10" fill="none"
+                        className="opacity-0 group-hover:opacity-100 transition-opacity -translate-x-1 group-hover:translate-x-0 duration-150"
+                        style={{ color: t.accent }}>
+                        <path d="M2 5H8M5.5 2.5L8 5L5.5 7.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
                     </Link>
                   </li>
                 ))}

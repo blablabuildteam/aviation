@@ -473,11 +473,16 @@ function Simulator({ savedScenarios, onSave }: {
             const isActive = activePreset === p.id;
             return (
               <button key={p.id} onClick={() => loadPreset(p)}
-                className="text-left p-4 rounded-lg border transition-all relative overflow-hidden"
+                className="text-left p-4 rounded-lg border relative overflow-hidden group/preset"
                 style={{
                   borderColor: isActive ? tool.accentBorder : "var(--border)",
                   backgroundColor: isActive ? tool.accentSoft : "var(--bg-secondary)",
-                }}>
+                  transition: "border-color 0.18s ease, background-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease",
+                  transform: isActive ? "translateY(-2px)" : "translateY(0)",
+                  boxShadow: isActive ? `0 8px 20px -8px ${tool.accent}30` : "none",
+                }}
+                onMouseEnter={e => { if (!isActive) { const el = e.currentTarget; el.style.borderColor = tool.accentBorder; el.style.transform = "translateY(-1px)"; } }}
+                onMouseLeave={e => { if (!isActive) { const el = e.currentTarget; el.style.borderColor = "var(--border)"; el.style.transform = "translateY(0)"; } }}>
                 {isActive && (
                   <div className="absolute top-0 right-0 px-1.5 py-0.5 font-mono text-[9px] tracking-widest uppercase rounded-bl"
                     style={{
@@ -804,8 +809,9 @@ function CompareTab({ scenarios, onDelete, onClear }: {
                   </div>
                 </div>
                 <button onClick={() => onDelete(s.id)}
-                  className="w-6 h-6 rounded flex items-center justify-center flex-shrink-0"
-                  style={{ color: "var(--text-muted)" }}>
+                  className="icon-btn w-8 h-8 flex-shrink-0"
+                  style={{ color: "var(--text-muted)" }}
+                  title="Remove scenario">
                   <svg width="11" height="11" viewBox="0 0 11 11" fill="none">
                     <path d="M2 2L9 9M9 2L2 9" stroke="currentColor"
                       strokeWidth="1.4" strokeLinecap="round" />

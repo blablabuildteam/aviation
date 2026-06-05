@@ -140,12 +140,54 @@ h1, h2, h3, h4, h5, h6 {
   background-color: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: 14px;
-  transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.3s ease;
+  transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.25s ease, background-color 0.15s ease;
+}
+
+.card-hover {
+  cursor: pointer;
 }
 
 .card-hover:hover {
-  transform: translateY(-2px);
+  transform: translateY(-3px);
   border-color: var(--border-bright);
+  box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.5);
+}
+
+.card-hover:active {
+  transform: translateY(-1px);
+  transition-duration: 0.08s;
+}
+
+/* Interactive card (button or link wrapping/being a card) */
+button.card, a.card {
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+}
+
+button.card:hover, a.card:hover {
+  border-color: var(--border-bright);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 28px -10px rgba(0, 0, 0, 0.45);
+}
+
+button.card:active, a.card:active {
+  transform: translateY(0) scale(0.99);
+  transition-duration: 0.08s;
+}
+
+/* Row hover utility — for lists / table-like items */
+.row-hover {
+  transition: background-color 0.12s ease;
+  cursor: pointer;
+}
+
+.row-hover:hover {
+  background-color: var(--bg-secondary);
+}
+
+.row-hover:active {
+  background-color: var(--bg-elevated);
 }
 
 .label {
@@ -166,6 +208,20 @@ h1, h2, h3, h4, h5, h6 {
   );
 }
 
+/* Universal interactive cursor & transition */
+button, [role="button"], summary {
+  cursor: pointer;
+}
+
+a {
+  cursor: pointer;
+  transition: color 0.15s ease, opacity 0.15s ease;
+}
+
+select {
+  cursor: pointer;
+}
+
 /* Button base */
 .btn {
   display: inline-flex;
@@ -178,11 +234,26 @@ h1, h2, h3, h4, h5, h6 {
   font-family: 'IBM Plex Sans', sans-serif;
   border: 1px solid transparent;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: all 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
   white-space: nowrap;
   min-height: 40px;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+/* Primary button hover: lift + glow */
+.btn:not(.btn-ghost):not(:disabled):hover {
+  filter: brightness(1.12);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 22px -8px rgba(56, 189, 248, 0.45);
+}
+
+/* Active: press-down */
+.btn:not(:disabled):active {
+  transform: translateY(0) scale(0.97);
+  filter: brightness(0.96);
+  transition-duration: 0.08s;
 }
 
 .btn-ghost {
@@ -191,10 +262,34 @@ h1, h2, h3, h4, h5, h6 {
   background: transparent;
 }
 
-.btn-ghost:hover {
+.btn-ghost:not(:disabled):hover {
   color: var(--text-primary);
   border-color: var(--border-bright);
   background: var(--bg-secondary);
+  transform: translateY(-1px);
+  box-shadow: none;
+  filter: none;
+}
+
+.btn-ghost:not(:disabled):active {
+  transform: scale(0.97);
+  background: var(--bg-elevated);
+}
+
+/* Disabled buttons */
+.btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+/* Generic button (not .btn) hover catch */
+button:not(.btn):not(:disabled):hover {
+  opacity: 0.85;
+}
+
+button:not(.btn):not(:disabled):active {
+  transform: scale(0.97);
+  transition-duration: 0.08s;
 }
 
 /* Input base */
@@ -206,7 +301,7 @@ h1, h2, h3, h4, h5, h6 {
   font-size: 14px;
   color: var(--text-primary);
   outline: none;
-  transition: border-color 0.15s ease;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
   width: 100%;
   min-height: 42px;
   -webkit-appearance: none;
@@ -219,8 +314,13 @@ h1, h2, h3, h4, h5, h6 {
   }
 }
 
+.input:hover:not(:focus):not(:disabled) {
+  border-color: var(--border-bright);
+}
+
 .input:focus {
   border-color: var(--accent-blue);
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.1);
 }
 
 /* Prevent iOS zoom on input focus by ensuring 16px on small screens */
@@ -263,9 +363,86 @@ input[type="range"]::-moz-range-thumb {
 
 /* Better focus ring on buttons for keyboard / accessibility */
 .btn:focus-visible,
-button:focus-visible {
+button:focus-visible,
+a:focus-visible {
   outline: 2px solid var(--accent-blue);
   outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* Link hover in body text */
+a:not(.btn):not(.card):hover {
+  color: var(--text-primary);
+}
+
+/* Clickable chip / badge hover */
+.chip-hover {
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+  cursor: pointer;
+}
+
+.chip-hover:hover {
+  border-color: var(--border-bright) !important;
+  color: var(--text-primary) !important;
+}
+
+/* Icon button */
+.icon-btn {
+  cursor: pointer;
+  border-radius: 8px;
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.icon-btn:hover {
+  background-color: var(--bg-elevated);
+  color: var(--text-primary);
+}
+
+.icon-btn:active {
+  transform: scale(0.92);
+  transition-duration: 0.08s;
+}
+
+/* Input group / select hover */
+select.input {
+  cursor: pointer;
+}
+
+/* Tab / pill button transitions */
+button[style*="border-bottom"] {
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+/* Animated underline for nav links */
+.nav-underline {
+  position: relative;
+}
+
+.nav-underline::after {
+  content: '';
+  position: absolute;
+  bottom: -2px;
+  left: 0;
+  width: 0;
+  height: 1px;
+  background-color: var(--accent-blue);
+  transition: width 0.2s ease;
+}
+
+.nav-underline:hover::after {
+  width: 100%;
+}
+
+/* Glow pulse on status dots when hovered */
+.status-dot {
+  transition: box-shadow 0.2s ease;
+}
+
+.status-dot:hover {
+  box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.2);
 }
 
 /* Safe-area for iOS notch */

@@ -458,7 +458,7 @@ function SafTab() {
 
         <div className="divide-y" style={{ borderColor: "var(--border)" }}>
           {filtered.map((s) => (
-            <div key={s.name} className="grid grid-cols-12 gap-2 px-5 py-4 items-center">
+            <div key={s.name} className="grid grid-cols-12 gap-2 px-5 py-4 items-center row-hover">
               <div className="col-span-4">
                 <div className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>
                   {s.name}

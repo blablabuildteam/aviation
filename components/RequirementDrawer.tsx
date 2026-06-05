@@ -350,7 +350,10 @@ export function RequirementDrawer({
                 color: "#f87171",
                 border: "1px solid rgba(248,113,113,0.2)",
                 backgroundColor: "rgba(248,113,113,0.05)",
-              }}>
+                transition: "background-color 0.15s ease, border-color 0.15s ease",
+              }}
+              onMouseEnter={e => { const el = e.currentTarget; el.style.backgroundColor = "rgba(248,113,113,0.12)"; el.style.borderColor = "rgba(248,113,113,0.4)"; }}
+              onMouseLeave={e => { const el = e.currentTarget; el.style.backgroundColor = "rgba(248,113,113,0.05)"; el.style.borderColor = "rgba(248,113,113,0.2)"; }}>
               Delete
             </button>
           ) : <span />}

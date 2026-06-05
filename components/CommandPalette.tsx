@@ -270,10 +270,12 @@ export function CommandPalette() {
                         const idx = filtered.findIndex((c) => c.id === cmd.id);
                         if (idx >= 0) setHighlightIndex(idx);
                       }}
-                      className="w-full flex items-center gap-3 px-5 py-2.5 text-left transition-colors"
+                      className="w-full flex items-center gap-3 px-5 py-2.5 text-left"
                       style={{
                         backgroundColor: active ? "var(--bg-elevated)" : "transparent",
                         borderLeft: `2px solid ${active && cmd.color ? cmd.color : "transparent"}`,
+                        transition: "background-color 0.1s ease, border-color 0.1s ease",
+                        cursor: "pointer",
                       }}
                     >
                       <div className="w-1.5 h-1.5 rounded-full flex-shrink-0"
