@@ -309,6 +309,67 @@ const DOC_TEMPLATES = [
   { id: "d12", name: "Configuration Management Plan (CMP)", cat: "Organization", desc: "How the design baseline is controlled, released and changed through the certification program.", pages: "10–20 pages", priority: "medium" as const },
 ];
 
+/* ═══════════════════════ DEMO TOUR ═══════════════════════ */
+
+const TOUR_STEPS = [
+  {
+    tab: null as Tab | null,
+    title: "Certification Copilot — Demo",
+    description: "This tool takes any aviation innovation from concept to a complete certification gap analysis in under 10 minutes. The demo is pre-loaded with a hydrogen fuel system (350-bar tank).",
+    hint: "Follow this tour step-by-step, or close it and explore freely.",
+    icon: "🚀",
+  },
+  {
+    tab: "navigator" as Tab,
+    title: "1 — Regulatory Navigator",
+    description: "Select your innovation type. The system automatically maps applicable EASA regulations, certification route, standards and all required evidence artifacts — no regulatory expertise needed.",
+    hint: "The hydrogen system maps to CS-25 + SC-H2 Special Condition. 11 required artifacts identified in seconds.",
+    icon: "⚡",
+  },
+  {
+    tab: "readiness" as Tab,
+    title: "2 — Readiness Scan",
+    description: "A 20-question maturity diagnostic across Technology, Safety Analysis, Documentation, Testing and Organization. Calculates your readiness score and surfaces the top 3 gaps immediately.",
+    hint: "The demo shows ~35% readiness — typical for early-stage innovation. This alone justifies the first expert conversation.",
+    icon: "📋",
+  },
+  {
+    tab: "gaps" as Tab,
+    title: "3 — Evidence Gap Analysis",
+    description: "The core value. Every artifact required for your certification route is tracked here. Mark what exists, what's partial and what's missing — the gap analysis consultants charge €50–200k to produce.",
+    hint: "Demo: 2 artifacts present · 2 partial · 7 missing. This directly tells a team where to focus next.",
+    icon: "🔍",
+  },
+  {
+    tab: "roadmap" as Tab,
+    title: "4 — Digital Roadmap",
+    description: "A 5-phase Gantt timeline of the full certification program. Each phase shows milestones, deliverables, time and cost. Adapted to your selected innovation type.",
+    hint: "Hydrogen system: 24–48 months · €800k–€3.5M total program cost.",
+    icon: "📅",
+  },
+  {
+    tab: "stakeholders" as Tab,
+    title: "5 — Stakeholder Map",
+    description: "Identifies every party that needs to be involved: EASA, national authorities, test labs (NLR, DLR), notified bodies (TÜV SÜD, Kiwa), consultants and OEMs — with phase and priority.",
+    hint: "Most innovators underestimate who needs to be involved and when. This map makes it explicit.",
+    icon: "👥",
+  },
+  {
+    tab: "documents" as Tab,
+    title: "6 — Document Generator",
+    description: "All certification documents required for your route (FHA, SSA, FMEA, Compliance Matrix, Verification Reports…). Generates structured draft templates as a starting point.",
+    hint: "Click 'Generate draft' on any document. Teams typically spend weeks structuring these from scratch.",
+    icon: "📝",
+  },
+  {
+    tab: "chat" as Tab,
+    title: "7 — AI Certification Coach",
+    description: "An AI assistant with full context about your product, regulation and certification status. Like having an ARP4761 or DO-178C expert on call — specific, relevant, always available.",
+    hint: "Try: 'What are the biggest risks for our hydrogen certification?' or 'When should we first contact EASA?'",
+    icon: "🤖",
+  },
+];
+
 /* ═══════════════════════ MAIN PAGE ═══════════════════════ */
 
 export default function CertifyPage() {
@@ -322,6 +383,7 @@ export default function CertifyPage() {
   const [scanAnswers, setScanAnswers] = useLocalStorage<Record<string, ReadinessAnswer>>("certify-scan-v2", {});
   const [gapItems, setGapItems] = useLocalStorage<GapItem[]>("certify-gaps-v2", []);
   const [expandedPhase, setExpandedPhase] = useState<string | null>("p1");
+  const [tourStep, setTourStep] = useState<number | null>(null);
   const { toast } = useToast();
 
   const regulation = selectedType ? REGULATION_MAP[selectedType] : null;
@@ -346,8 +408,9 @@ export default function CertifyPage() {
     total: gapItems.length,
   }), [gapItems]);
 
-  function runAnalysis() {
-    if (!selectedType) return;
+  function runAnalysis(typeOverride?: InnovationType, isDemo = false) {
+    const type = typeOverride ?? selectedType;
+    if (!type) return;
     setAnalysisLoading(true);
     const steps = [
       "Classifying innovation type…",
@@ -364,12 +427,16 @@ export default function CertifyPage() {
         setAnalysisStatus(steps[i]);
       } else {
         clearInterval(interval);
-        const reg = REGULATION_MAP[selectedType];
+        const reg = REGULATION_MAP[type];
         const items: GapItem[] = reg.artifacts.map((a, idx) => ({
-          id: `${selectedType}-${idx}`,
+          id: `${type}-${idx}`,
           name: a,
-          status: "missing",
-          notes: "",
+          status: isDemo
+            ? (idx < 2 ? "present" : idx < 4 ? "partial" : "missing")
+            : "missing" as GapStatus,
+          notes: isDemo && idx === 2
+            ? "Preliminary analysis drafted, pending authority review"
+            : isDemo && idx === 3 ? "Supplier input received, analysis in progress" : "",
         }));
         setGapItems(items);
         setAnalysisLoading(false);
@@ -377,6 +444,23 @@ export default function CertifyPage() {
         setAnalysisStatus("");
       }
     }, 750);
+  }
+
+  function loadDemoScenario() {
+    setSelectedType("hydrogen");
+    setProductName("HydroValve LH₂ Tank System — v1.2");
+    setProductDesc("High-pressure 350-bar liquid hydrogen storage system for regional aircraft, integrated into the fuselage belly compartment. Includes pressure regulation, venting and safety shutoff mechanisms compliant with ISO 19881.");
+    setTab("navigator");
+    setNavStep(2);
+    setScanAnswers({
+      q01: "yes", q02: "yes", q03: "partial", q04: "no",
+      q05: "partial", q06: "no", q07: "no", q08: "no",
+      q09: "no", q10: "partial", q11: "no", q12: "partial",
+      q13: "no", q14: "no", q15: "no", q16: "no",
+      q17: "no", q18: "partial", q19: "no", q20: "no",
+    });
+    runAnalysis("hydrogen", true);
+    toast("Demo scenario loaded — HydroValve LH₂ Tank System", { type: "success" });
   }
 
   const tabs: { id: Tab; label: string; short: string; badge?: string }[] = [
@@ -408,11 +492,43 @@ export default function CertifyPage() {
               From idea to certified product — map your regulatory path, scan readiness, close evidence gaps and plan your timeline in one workspace.
             </p>
           </div>
-          {regulation && (
-            <div className="flex items-center gap-2 flex-shrink-0">
-              <ComplexityBadge n={regulation.complexity} />
-            </div>
-          )}
+          <div className="flex items-center gap-2 flex-shrink-0 flex-wrap no-print">
+            {regulation && <ComplexityBadge n={regulation.complexity} />}
+            <button
+              onClick={() => window.print()}
+              className="btn btn-ghost text-xs flex items-center gap-1.5"
+              title="Print / save as PDF">
+              <svg width="13" height="13" viewBox="0 0 13 13" fill="none">
+                <path d="M3 4V2h7v2M2 4h9a1 1 0 011 1v4H9v2H4V9H1V5a1 1 0 011-1z" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              <span className="hidden sm:inline">Export PDF</span>
+            </button>
+            <button
+              onClick={() => setTourStep(0)}
+              className="btn btn-ghost text-xs flex items-center gap-1.5"
+              style={{ borderColor: "rgba(56,189,248,0.35)", color: "var(--accent-blue)" }}>
+              <svg width="13" height="13" viewBox="0 0 13 13" fill="none">
+                <circle cx="6.5" cy="6.5" r="5.5" stroke="currentColor" strokeWidth="1.2" />
+                <path d="M6.5 5.5v4M6.5 4h.01" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+              </svg>
+              <span className="hidden sm:inline">Tour</span>
+            </button>
+            <button
+              onClick={loadDemoScenario}
+              className="btn text-xs flex items-center gap-1.5"
+              style={{
+                background: `linear-gradient(135deg, ${tool.accent}, #0284c7)`,
+                border: `1px solid ${tool.accentBorder}`,
+                color: "white",
+                padding: "7px 14px",
+              }}>
+              <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                <path d="M6 1v5M6 1L4 3M6 1L8 3" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M1 8v1.5A1.5 1.5 0 002.5 11h7A1.5 1.5 0 0011 9.5V8" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
+              </svg>
+              Load demo
+            </button>
+          </div>
         </div>
 
         {/* Stats */}
@@ -447,6 +563,50 @@ export default function CertifyPage() {
             hint={regulation?.cost || "—"}
             big
           />
+        </div>
+
+        {/* Flow indicator */}
+        <div className="flex items-center gap-1 mb-3 overflow-x-auto -mx-4 sm:mx-0 px-4 sm:px-0 pb-1 no-print">
+          {[
+            { key: "navigator", label: "Navigate", done: navStep === 3, active: tab === "navigator" },
+            { key: "readiness", label: "Scan", done: readinessScore !== null, active: tab === "readiness", badge: readinessScore !== null ? `${readinessScore}%` : undefined },
+            { key: "gaps", label: "Gap Analysis", done: gapSummary.total > 0 && gapSummary.missing === 0, active: tab === "gaps", badge: gapSummary.total > 0 ? `${gapSummary.missing} gap${gapSummary.missing !== 1 ? "s" : ""}` : undefined },
+            { key: "roadmap", label: "Roadmap", done: false, active: tab === "roadmap" },
+          ].map((step, idx, arr) => (
+            <div key={step.key} className="flex items-center gap-1 flex-shrink-0">
+              <button
+                onClick={() => setTab(step.key as Tab)}
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded-full font-mono text-[10px] tracking-wide transition-all"
+                style={{
+                  backgroundColor: step.active ? tool.accentSoft : step.done ? "rgba(52,211,153,0.08)" : "var(--bg-secondary)",
+                  border: `1px solid ${step.active ? tool.accentBorder : step.done ? "rgba(52,211,153,0.25)" : "var(--border)"}`,
+                  color: step.active ? tool.accent : step.done ? "#34d399" : "var(--text-muted)",
+                }}>
+                <span className="w-3.5 h-3.5 rounded-full flex items-center justify-center text-[8px] font-bold"
+                  style={{
+                    backgroundColor: step.active ? tool.accent : step.done ? "#34d399" : "var(--border)",
+                    color: step.active || step.done ? "#050912" : "var(--text-muted)",
+                  }}>
+                  {step.done ? "✓" : idx + 1}
+                </span>
+                {step.label}
+                {step.badge && (
+                  <span className="px-1 py-0.5 rounded text-[8px]"
+                    style={{
+                      backgroundColor: step.done ? "rgba(52,211,153,0.15)" : "rgba(248,113,113,0.12)",
+                      color: step.done ? "#34d399" : "#f87171",
+                    }}>
+                    {step.badge}
+                  </span>
+                )}
+              </button>
+              {idx < arr.length - 1 && (
+                <svg width="12" height="8" viewBox="0 0 12 8" fill="none" style={{ color: "var(--border)", flexShrink: 0 }}>
+                  <path d="M0 4h10M7 1l3 3-3 3" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              )}
+            </div>
+          ))}
         </div>
 
         {/* Tabs */}
@@ -509,6 +669,81 @@ export default function CertifyPage() {
           <AIChatTab productName={productName} selectedType={selectedType} regulation={regulation} />
         )}
       </div>
+
+      {/* Tour overlay */}
+      {tourStep !== null && (() => {
+        const step = TOUR_STEPS[tourStep];
+        const isLast = tourStep === TOUR_STEPS.length - 1;
+        return (
+          <div className="fixed bottom-6 left-1/2 no-print"
+            style={{ transform: "translateX(-50%)", zIndex: 100, width: "min(660px, calc(100vw - 2rem))" }}>
+            <div className="card p-5 sm:p-6 relative" style={{
+              border: `1px solid ${tool.accentBorder}`,
+              boxShadow: `0 0 40px rgba(14,165,233,0.15), 0 20px 40px rgba(0,0,0,0.5)`,
+              backdropFilter: "blur(12px)",
+            }}>
+              {/* Progress dots */}
+              <div className="flex items-center gap-1.5 mb-4">
+                {TOUR_STEPS.map((_, i) => (
+                  <button key={i} onClick={() => { setTourStep(i); if (TOUR_STEPS[i].tab) setTab(TOUR_STEPS[i].tab!); }}
+                    className="rounded-full transition-all"
+                    style={{
+                      width: i === tourStep ? 20 : 6,
+                      height: 6,
+                      backgroundColor: i === tourStep ? tool.accent : i < tourStep ? "rgba(14,165,233,0.4)" : "var(--border)",
+                    }} />
+                ))}
+                <span className="font-mono text-[10px] ml-auto" style={{ color: "var(--text-muted)" }}>
+                  {tourStep + 1} / {TOUR_STEPS.length}
+                </span>
+              </div>
+
+              <div className="flex items-start gap-3 mb-4">
+                <span className="text-2xl flex-shrink-0">{step.icon}</span>
+                <div>
+                  <div className="font-display text-base font-bold mb-1" style={{ color: "var(--text-primary)" }}>
+                    {step.title}
+                  </div>
+                  <p className="text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+                    {step.description}
+                  </p>
+                </div>
+              </div>
+
+              <div className="rounded-lg px-3.5 py-2.5 text-xs mb-4 flex items-start gap-2"
+                style={{ backgroundColor: tool.accentSoft, border: `1px solid ${tool.accentBorder}` }}>
+                <span style={{ color: tool.accent }}>→</span>
+                <span style={{ color: "var(--text-secondary)" }}>{step.hint}</span>
+              </div>
+
+              <div className="flex items-center gap-2">
+                {tourStep > 0 && (
+                  <button onClick={() => {
+                    const prev = tourStep - 1;
+                    setTourStep(prev);
+                    if (TOUR_STEPS[prev].tab) setTab(TOUR_STEPS[prev].tab!);
+                  }} className="btn btn-ghost text-xs">
+                    ← Previous
+                  </button>
+                )}
+                <div className="flex-1" />
+                <button onClick={() => setTourStep(null)} className="btn btn-ghost text-xs" style={{ color: "var(--text-muted)" }}>
+                  End tour
+                </button>
+                <button onClick={() => {
+                  if (isLast) { setTourStep(null); return; }
+                  const next = tourStep + 1;
+                  setTourStep(next);
+                  if (TOUR_STEPS[next].tab) setTab(TOUR_STEPS[next].tab!);
+                }} className="btn text-xs"
+                  style={{ background: `linear-gradient(135deg, ${tool.accent}, #0284c7)`, border: `1px solid ${tool.accentBorder}`, color: "white", padding: "7px 16px" }}>
+                  {isLast ? "Done ✓" : "Next →"}
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </main>
   );
 }
@@ -1225,10 +1460,13 @@ function RoadmapTab({
   setExpandedPhase: (id: string | null) => void;
 }) {
   const totalMonths = regulation ? regulation.months[1] : 38;
+  const tickInterval = totalMonths <= 24 ? 3 : totalMonths <= 48 ? 6 : 12;
+  const ticks = Array.from({ length: Math.floor(totalMonths / tickInterval) + 1 }, (_, i) => i * tickInterval);
+  const LABEL_W = 140;
 
   return (
     <div className="space-y-4">
-      {/* Timeline bar */}
+      {/* Gantt chart */}
       <div className="card p-5 sm:p-6 overflow-hidden">
         <div className="flex items-center justify-between mb-5">
           <div>
@@ -1237,40 +1475,76 @@ function RoadmapTab({
               {regulation ? `${regulation.months[0]}–${regulation.months[1]} months · ${regulation.cost}` : "Generic aviation certification timeline · 38 months"}
             </div>
           </div>
+          <div className="font-mono text-xs px-2.5 py-1 rounded"
+            style={{ backgroundColor: "var(--bg-secondary)", color: "var(--text-muted)", border: "1px solid var(--border)" }}>
+            {totalMonths} mo total
+          </div>
         </div>
-        <div className="overflow-x-auto pb-2">
-          <div style={{ minWidth: 500 }}>
-            <div className="flex gap-1 mb-2">
+
+        <div className="overflow-x-auto pb-1">
+          <div style={{ minWidth: 520 }}>
+            {/* Month axis header */}
+            <div className="flex mb-3 pl-[140px]">
+              {ticks.map((m) => (
+                <div key={m} className="font-mono text-[10px] flex-shrink-0 text-left pl-1"
+                  style={{ width: `${(tickInterval / totalMonths) * 100}%`, color: "var(--text-muted)" }}>
+                  {m}m
+                </div>
+              ))}
+            </div>
+
+            {/* Phase rows */}
+            <div className="space-y-2">
               {ROADMAP_PHASES.map((p) => {
-                const widthPct = ((p.months[1] - p.months[0]) / totalMonths) * 100;
+                const left = (p.months[0] / totalMonths) * 100;
+                const width = ((p.months[1] - p.months[0]) / totalMonths) * 100;
+                const isActive = expandedPhase === p.id;
                 return (
-                  <button key={p.id} onClick={() => setExpandedPhase(expandedPhase === p.id ? null : p.id)}
-                    className="rounded-lg transition-all"
-                    style={{
-                      width: `${widthPct}%`,
-                      minWidth: 60,
-                      backgroundColor: expandedPhase === p.id ? p.color + "25" : p.color + "15",
-                      border: `1px solid ${p.color}${expandedPhase === p.id ? "60" : "30"}`,
-                      padding: "10px 10px 8px",
-                    }}>
-                    <div className="font-mono text-[9px] tracking-widest uppercase text-left"
-                      style={{ color: p.color }}>
-                      {p.months[0]}–{p.months[1]}mo
+                  <button key={p.id} onClick={() => setExpandedPhase(isActive ? null : p.id)}
+                    className="flex items-center w-full gap-0 transition-all group/gantt"
+                    style={{ minHeight: 44 }}>
+                    {/* Phase label */}
+                    <div className="flex items-center gap-2 flex-shrink-0 text-left pr-3" style={{ width: LABEL_W }}>
+                      <div className="w-5 h-5 rounded flex items-center justify-center font-mono text-[10px] font-bold flex-shrink-0"
+                        style={{ backgroundColor: p.color + "20", border: `1px solid ${p.color}40`, color: p.color }}>
+                        {p.id.replace("p", "")}
+                      </div>
+                      <span className="text-[11px] font-medium leading-tight text-left" style={{ color: "var(--text-secondary)" }}>
+                        {p.name.split(" & ")[0]}
+                      </span>
                     </div>
-                    <div className="text-left text-[11px] font-semibold mt-1 leading-tight"
-                      style={{ color: "var(--text-primary)" }}>
-                      {p.name}
+                    {/* Timeline track */}
+                    <div className="relative flex-1" style={{ height: 32 }}>
+                      {/* Track background */}
+                      <div className="absolute inset-y-0 left-0 right-0 rounded"
+                        style={{ backgroundColor: "var(--bg-secondary)" }} />
+                      {/* Grid lines */}
+                      {ticks.map((m, ti) => (
+                        ti > 0 && (
+                          <div key={m} className="absolute inset-y-0 w-px"
+                            style={{ left: `${(m / totalMonths) * 100}%`, backgroundColor: "var(--border)" }} />
+                        )
+                      ))}
+                      {/* Phase bar */}
+                      <div className="absolute inset-y-1 rounded transition-all"
+                        style={{
+                          left: `${left}%`,
+                          width: `${width}%`,
+                          backgroundColor: p.color + (isActive ? "35" : "20"),
+                          border: `1px solid ${p.color}${isActive ? "70" : "40"}`,
+                          boxShadow: isActive ? `0 0 12px ${p.color}30` : undefined,
+                        }}>
+                        {/* Label inside bar */}
+                        <div className="absolute inset-0 flex items-center justify-center px-2">
+                          <span className="font-mono text-[10px] truncate" style={{ color: p.color }}>
+                            {p.months[0]}–{p.months[1]}mo · {p.cost}
+                          </span>
+                        </div>
+                      </div>
                     </div>
                   </button>
                 );
               })}
-            </div>
-            <div className="flex gap-1">
-              {Array.from({ length: Math.ceil(totalMonths / 6) }, (_, i) => (
-                <div key={i} className="font-mono text-[10px] flex-shrink-0" style={{ color: "var(--text-muted)", minWidth: `${(6 / totalMonths) * 100}%` }}>
-                  {i * 6}m
-                </div>
-              ))}
             </div>
           </div>
         </div>

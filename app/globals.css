@@ -450,3 +450,59 @@ body {
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
 }
+
+/* ─── Print / PDF export ─────────────────────────────────────────── */
+@media print {
+  @page {
+    size: A4;
+    margin: 18mm 14mm;
+  }
+
+  .no-print,
+  nav,
+  header nav {
+    display: none !important;
+  }
+
+  body {
+    background: #fff !important;
+    color: #111 !important;
+    font-size: 11pt;
+    padding: 0;
+  }
+
+  .card {
+    background: #fff !important;
+    border: 1px solid #d0d7de !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
+
+  h1, h2, h3, .font-display {
+    color: #111 !important;
+  }
+
+  .label {
+    color: #555 !important;
+  }
+
+  [style*="color: var(--text-primary)"],
+  [style*="color: var(--text-secondary)"],
+  [style*="color: var(--text-muted)"] {
+    color: #333 !important;
+  }
+
+  [style*="background-color: var(--bg"],
+  [style*="backgroundColor: var(--bg"] {
+    background-color: #f8f9fb !important;
+  }
+
+  a {
+    color: inherit !important;
+    text-decoration: none;
+  }
+
+  /* Page break helpers */
+  .page-break { page-break-before: always; }
+  .no-break    { break-inside: avoid; }
+}
